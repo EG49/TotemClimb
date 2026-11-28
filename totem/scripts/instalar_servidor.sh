@@ -112,6 +112,16 @@ fi
 # ---------------------------------------------------------------
 paso "Trayendo el código"
 # ---------------------------------------------------------------
+# El repositorio pertenece al usuario "totem" y este script corre como
+# root. Git se niega a trabajar sobre un repositorio de otro dueño --
+# es una proteccion razonable, porque un repositorio ajeno puede traer
+# comandos en su configuracion -- asi que hay que declarar que este en
+# particular es de fiar. Sin esto, la segunda corrida falla siempre.
+if ! git config --global --get-all safe.directory 2>/dev/null \
+     | grep -qx "$RAIZ"; then
+    git config --global --add safe.directory "$RAIZ"
+fi
+
 if [[ -d "$RAIZ/.git" ]]; then
     git -C "$RAIZ" fetch --quiet origin
     git -C "$RAIZ" reset --hard --quiet origin/main
