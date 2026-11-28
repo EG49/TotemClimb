@@ -6,6 +6,25 @@
 <div class="page-title">Hola, {{ empleado.nombre.split(' ')[0] }}</div>
 <div class="page-sub">{{ fecha_larga }}</div>
 
+{# El respaldo corre de madrugada y se verifica solo, pero eso pasa
+   cuando no hay nadie mirando. Si deja de correr, sin esto la unica
+   forma de enterarse seria ir a buscar el registro, y nadie va a
+   buscar un registro que nunca ha fallado. #}
+{% if respaldo %}
+<div class="flash aviso" style="text-align:left; margin-bottom:18px;">
+  <b>Respaldos:</b> {{ respaldo.mensaje }}
+  <div style="margin-top:6px; font-size:13px;">
+    {% if respaldo.nunca %}
+      Si esta base se pierde, se pierde entera: los clientes, las
+      membresías vigentes y todo lo facturado. No se recupera.
+    {% else %}
+      Revise en el servidor con
+      <code>systemctl status totem-respaldo.service</code>.
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 {# Buscar un cliente es lo que más se hace en el día: va antes que todo. #}
 <div class="card buscador-panel">
   <label class="seccion" for="buscar-panel">Buscar cliente</label>
