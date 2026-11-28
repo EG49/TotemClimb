@@ -156,6 +156,18 @@ def _correr(orden: list[str], conexion: dict, que_hace: str) -> str:
     )
     if resultado.returncode != 0:
         salida = (resultado.stderr or resultado.stdout or "").strip()
+        # El caso que de verdad pasa: el rol no puede crear la base de
+        # prueba. Un mensaje que dice qué comando lo arregla ahorra
+        # tener que ir a buscarlo.
+        if "permission denied to create database" in salida.lower():
+            salida += (
+                f"\n\nAl rol '{conexion['usuario']}' le falta el permiso "
+                "para crear bases, que es lo que hace falta para probar "
+                "que el respaldo se puede restaurar.\n"
+                "Se arregla con:\n"
+                f"    sudo -u postgres psql -c "
+                f"\"ALTER ROLE {conexion['usuario']} CREATEDB\""
+            )
         raise RuntimeError(f"Falló {que_hace}:\n{salida}")
     return resultado.stdout
 

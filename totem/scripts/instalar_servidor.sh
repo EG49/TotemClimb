@@ -202,7 +202,7 @@ else
         echo "puso una nueva."
     else
         sudo -u postgres psql -q -c \
-            "CREATE ROLE $USUARIO LOGIN PASSWORD '$CLAVE_BASE'"
+            "CREATE ROLE $USUARIO LOGIN CREATEDB PASSWORD '$CLAVE_BASE'"
         echo "Rol de base de datos creado."
     fi
 fi
@@ -249,6 +249,12 @@ for archivo in "${MIGRACIONES[@]}"; do
         -f "$APP/Sql/$archivo"
     printf '  %s\n' "$archivo"
 done
+
+# CREATEDB hace falta para VERIFICAR el respaldo: la comprobacion
+# restaura el volcado en una base aparte y compara los conteos. Sin
+# permiso para crearla, el respaldo se genera pero nadie puede decir
+# si sirve -- que es justo lo que no queremos de un respaldo.
+sudo -u postgres psql -q -c "ALTER ROLE $USUARIO CREATEDB"
 
 sudo -u postgres psql -q -d "$BASE" -c \
     "GRANT ALL ON ALL TABLES IN SCHEMA public TO $USUARIO;
