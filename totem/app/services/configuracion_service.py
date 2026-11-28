@@ -5,6 +5,7 @@ factura guarda la tasa con la que se emitió, así que las anteriores no
 se tocan.
 """
 
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from app.repositories.factura_repo import ConfiguracionRepositorio
@@ -69,6 +70,14 @@ def interpretar_iva(valor) -> Decimal:
 # lo ajusta según cómo venda, así que vive en Configuración junto al
 # IVA y no en el .env.
 CLAVE_MINIMO_POR_CLIENTE = "productos_minimo_por_cliente"
+
+# Lo escribe scripts/respaldo.py cada vez que termina bien.
+CLAVE_ULTIMO_RESPALDO = "ultimo_respaldo"
+
+# Desde cuantos dias sin respaldo se avisa. Dos y no uno: si el de
+# anoche no corrio por lo que sea, avisar a la mañana siguiente es
+# ruido; dos dias seguidos ya es que algo se rompio.
+DIAS_SIN_RESPALDO_PARA_AVISAR = 2
 MINIMO_POR_CLIENTE_POR_DEFECTO = 5
 
 
@@ -80,6 +89,48 @@ class ConfiguracionService:
 
     def iva_vigente(self) -> Decimal:
         return interpretar_iva(self.repositorio.obtener(CLAVE_IVA))
+
+    def estado_del_respaldo(self) -> dict | None:
+        """Cuándo fue el último respaldo y si hay que preocuparse.
+
+        El respaldo corre de madrugada y se verifica solo, pero eso
+        pasa cuando no hay nadie mirando. Si deja de correr, la
+        única forma de enterarse sería ir a buscar el registro, y
+        nadie va a buscar un registro que nunca ha fallado. Por eso
+        se avisa en el panel.
+
+        Devuelve None cuando no hay nada que decir: respaldo reciente
+        y verificado.
+        """
+        crudo = self.repositorio.obtener(CLAVE_ULTIMO_RESPALDO)
+        if not crudo:
+            return {
+                "nunca": True,
+                "mensaje": "Nunca se ha hecho un respaldo de la base.",
+            }
+
+        partes = (str(crudo).split("|") + ["", ""])[:3]
+        try:
+            cuando = datetime.fromisoformat(partes[0])
+        except ValueError:
+            return {"mensaje": f"El último respaldo dice: {crudo}"}
+
+        dias = (datetime.now() - cuando).days
+        if dias >= DIAS_SIN_RESPALDO_PARA_AVISAR:
+            return {
+                "dias": dias,
+                "cuando": cuando,
+                "mensaje": f"El último respaldo es de hace {dias} días.",
+            }
+        # Corrió hace poco pero sin comprobar que se pueda restaurar:
+        # un archivo que nadie probó restaurar no es un respaldo.
+        if partes[1] and partes[1] != "verificado":
+            return {
+                "cuando": cuando,
+                "mensaje": "El último respaldo no se verificó: no se "
+                           "comprobó que se pueda restaurar.",
+            }
+        return None
 
     def minimo_por_cliente(self) -> int:
         """Desde cuántas unidades el producto se factura al cliente.

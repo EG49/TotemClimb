@@ -138,9 +138,16 @@ def panel():
 
     calendario = CalendarioService()
 
+    # Solo al admin: quien cobra no puede hacer nada con esto, y un
+    # aviso que uno no puede atender se vuelve parte del paisaje.
+    respaldo = None
+    if g.empleado and g.empleado.get("es_admin"):
+        respaldo = ConfiguracionService().estado_del_respaldo()
+
     return render_template(
         "panel.html",
         stats=repositorio.estadisticas(),
+        respaldo=respaldo,
         avisos=avisos,
         n_membresias=n_membresias,
         n_mayoria=n_mayoria,
