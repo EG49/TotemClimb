@@ -152,6 +152,25 @@ SELECT CASE WHEN COUNT(*) = 0
 
 SELECT '';
 
+-- La hora de la maquina ES la hora del gimnasio: el sistema pregunta
+-- la fecha sin saber nada de zonas horarias. Con el servidor en UTC,
+-- desde las 19:00 de Ecuador las facturas salen con la fecha del dia
+-- siguiente, y eso no se nota mirando la pantalla.
+SELECT CASE
+         WHEN current_setting('TIMEZONE') IN ('America/Guayaquil',
+                                              'America/Bogota',
+                                              'America/Lima')
+           THEN 'OK    la base esta en hora de Ecuador ('
+                || current_setting('TIMEZONE') || ')'
+         ELSE 'REVISAR la base esta en ' || current_setting('TIMEZONE')
+              || '. Si el servidor no esta en hora de Ecuador, las '
+              || 'facturas de la noche salen con la fecha del dia '
+              || 'siguiente. Se arregla con: '
+              || 'timedatectl set-timezone America/Guayaquil'
+       END;
+
+SELECT '';
+
 -- ---------- 3. Configuracion ----------
 SELECT CASE WHEN (SELECT valor FROM configuracion WHERE clave = 'iva_porcentaje') = '15'
             THEN 'OK    IVA en 15%'
