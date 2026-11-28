@@ -155,14 +155,25 @@ fi
 if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$BASE'" | grep -q 1; then
     sudo -u postgres psql -q -c "CREATE DATABASE $BASE OWNER $USUARIO"
     echo "Base $BASE creada."
+    sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d "$BASE" \
+        -f "$APP/Sql/totem-schema-v4.sql"
+    echo "  totem-schema-v4.sql"
+else
+    echo "La base $BASE ya existía."
+fi
 
-    # El esquema y después los alters, en este orden. El esquema v4 no
+# Las migraciones se corren SIEMPRE, no solo al crear la base. Todas
+# son idempotentes: la segunda vez no hacen nada. Asi, si una corrida
+# se corta a la mitad, volver a correr esto la termina -- antes se
+# saltaba el bloque entero y dejaba la base sin columnas, que es
+# justo el estado en el que uno no quiere quedarse sin darse cuenta.
+#
+# El esquema y después los alters, en este orden. El esquema v4 no
     # trae lo del SRI, la identificación en facturas, Contífico ni el
     # día de los planes: todo eso vino después y vive en los alters.
-    # Esta secuencia está comprobada contra una base que funciona:
-    # produce exactamente las mismas 190 columnas.
-    MIGRACIONES=(
-        totem-schema-v4.sql
+# Esta secuencia está comprobada contra una base que funciona:
+# produce exactamente las mismas 190 columnas.
+MIGRACIONES=(
         alter-cobrar.sql
         alter-empleados.sql
         alter-productos-activo.sql
@@ -177,19 +188,17 @@ if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$BASE'
         alter-identificacion-factura.sql
         alter-contifico.sql
         alter-plan-dia-semana.sql
-    )
-    for archivo in "${MIGRACIONES[@]}"; do
-        sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d "$BASE" \
-            -f "$APP/Sql/$archivo"
-        printf '  %s\n' "$archivo"
-    done
-    sudo -u postgres psql -q -d "$BASE" -c \
-        "GRANT ALL ON ALL TABLES IN SCHEMA public TO $USUARIO;
-         GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO $USUARIO;
-         ALTER SCHEMA public OWNER TO $USUARIO"
-else
-    echo "La base $BASE ya existía; no se toca."
-fi
+)
+for archivo in "${MIGRACIONES[@]}"; do
+    sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d "$BASE" \
+        -f "$APP/Sql/$archivo"
+    printf '  %s\n' "$archivo"
+done
+
+sudo -u postgres psql -q -d "$BASE" -c \
+    "GRANT ALL ON ALL TABLES IN SCHEMA public TO $USUARIO;
+     GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO $USUARIO;
+     ALTER SCHEMA public OWNER TO $USUARIO"
 
 # ---------------------------------------------------------------
 paso "Configuración de la aplicación"
