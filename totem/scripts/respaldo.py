@@ -43,9 +43,15 @@ from app.repositories.factura_repo import (   # noqa: E402
     ConfiguracionRepositorio,
 )
 
-# Tablas que un respaldo tiene que traer sí o sí. Si falta una, el
-# volcado salió mal por más que pg_dump haya devuelto 0.
-TABLAS_ESPERADAS = [
+# Las tablas se sacan de la base, no de una lista escrita acá: una
+# lista hay que acordarse de ampliarla con cada tabla nueva, y la que
+# se olvide va a ser justo la que no se verifique. Paso de verdad:
+# gastos y posibles_clientes llevaban semanas sin comprobarse.
+#
+# Esta lista queda solo como minimo: si alguna de estas falta, el
+# volcado esta mal aunque pg_dump haya devuelto 0. Sirve ademas para
+# que una enumeracion que devuelva vacio no pase por buena.
+TABLAS_MINIMAS = [
     "empleados", "clientes", "productos", "planes_membresia",
     "configuracion", "facturas", "detalle_factura", "membresias",
     "categorias_evento", "eventos", "evento_inscritos", "pagos_fiado",
@@ -156,6 +162,18 @@ def _correr(orden: list[str], conexion: dict, que_hace: str) -> str:
     )
     if resultado.returncode != 0:
         salida = (resultado.stderr or resultado.stdout or "").strip()
+        # El caso que de verdad pasa: el rol no puede crear la base de
+        # prueba. Un mensaje que dice qué comando lo arregla ahorra
+        # tener que ir a buscarlo.
+        if "permission denied to create database" in salida.lower():
+            salida += (
+                f"\n\nAl rol '{conexion['usuario']}' le falta el permiso "
+                "para crear bases, que es lo que hace falta para probar "
+                "que el respaldo se puede restaurar.\n"
+                "Se arregla con:\n"
+                f"    sudo -u postgres psql -c "
+                f"\"ALTER ROLE {conexion['usuario']} CREATEDB\""
+            )
         raise RuntimeError(f"Falló {que_hace}:\n{salida}")
     return resultado.stdout
 
@@ -181,12 +199,36 @@ def generar(carpeta: Path, conexion: dict) -> Path:
     return destino
 
 
+def tablas_de_la_base() -> list[str]:
+    """Todas las tablas de la base, preguntándoselo a ella."""
+    with obtener_cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT tablename FROM pg_tables
+             WHERE schemaname = 'public'
+             ORDER BY tablename
+            """
+        )
+        return [fila["tablename"] for fila in cursor.fetchall()]
+
+
 def conteos_reales() -> dict:
-    """Cuántas filas hay ahora mismo en cada tabla esperada."""
+    """Cuántas filas hay ahora mismo en cada tabla."""
+    tablas = tablas_de_la_base()
+
+    faltan = [t for t in TABLAS_MINIMAS if t not in tablas]
+    if faltan:
+        raise SystemExit(
+            "La base no tiene las tablas que deberia: "
+            + ", ".join(faltan)
+            + "\nAntes de respaldar, revise que las migraciones esten "
+            "al dia:\n    psql -d totem -f Sql/verificar.sql"
+        )
+
     conteos = {}
     with obtener_cursor() as cursor:
-        for tabla in TABLAS_ESPERADAS:
-            cursor.execute(f"SELECT COUNT(*) AS n FROM {tabla}")
+        for tabla in tablas:
+            cursor.execute(f'SELECT COUNT(*) AS n FROM "{tabla}"')
             conteos[tabla] = cursor.fetchone()["n"]
     return conteos
 
@@ -203,7 +245,7 @@ def verificar(archivo: Path, conexion: dict, esperados: dict) -> list[str]:
     indice = _correr([
         _buscar_herramienta("pg_restore"), "--list", str(archivo),
     ], conexion, "leer el índice del respaldo")
-    for tabla in TABLAS_ESPERADAS:
+    for tabla in TABLAS_MINIMAS:
         if not re.search(rf"TABLE DATA public {tabla}\b", indice):
             problemas.append(f"el respaldo no trae la tabla {tabla}")
     if problemas:
@@ -237,10 +279,16 @@ def verificar(archivo: Path, conexion: dict, esperados: dict) -> list[str]:
                 "-t", "-A", "-c", f"SELECT COUNT(*) FROM {tabla}",
             ], conexion, f"contar {tabla} en el respaldo")
             restaurado = int(salida.strip() or -1)
-            if restaurado != esperado:
+            # Solo preocupa que falten filas. Los conteos se toman
+            # antes del volcado, asi que si alguien cobro mientras
+            # corria -- o si el propio respaldo dejo su linea en la
+            # bitacora -- el respaldo trae alguna de mas, y eso no es
+            # un error. Marcarlo como fallo seria una alarma falsa, y
+            # las alarmas falsas enseñan a ignorar las alarmas.
+            if restaurado < esperado:
                 problemas.append(
                     f"{tabla}: la base tiene {esperado} filas y el "
-                    f"respaldo {restaurado}"
+                    f"respaldo solo {restaurado}"
                 )
     finally:
         try:
