@@ -123,9 +123,30 @@ if ! git config --global --get-all safe.directory 2>/dev/null \
 fi
 
 if [[ -d "$RAIZ/.git" ]]; then
+    # Este script vive DENTRO del repositorio que acaba de actualizar,
+    # asi que el reset puede estar reescribiendo el archivo que bash
+    # esta leyendo en este momento. Bash lo lee por posicion y no
+    # entero de una vez, de modo que si el contenido cambia a mitad de
+    # camino puede seguir ejecutando desde el byte equivocado del
+    # archivo nuevo -- y lo que pase despues es cualquier cosa.
+    #
+    # Por eso se mira si el script cambio y, si cambio, se vuelve a
+    # empezar con la version nueva. La variable evita que eso se
+    # repita para siempre.
+    antes="$(sha256sum "$0" 2>/dev/null | cut -d' ' -f1)"
+
     git -C "$RAIZ" fetch --quiet origin
     git -C "$RAIZ" reset --hard --quiet origin/main
     echo "Código actualizado a lo último de main."
+
+    despues="$(sha256sum "$0" 2>/dev/null | cut -d' ' -f1)"
+    if [[ -n "$antes" && "$antes" != "$despues" && -z "${TOTEM_REINICIADO:-}" ]]; then
+        echo "El instalador se actualizó a sí mismo. Empezando de nuevo"
+        echo "con la versión nueva."
+        echo
+        export TOTEM_REINICIADO=1
+        exec bash "$0" "$@"
+    fi
 else
     rm -rf "$RAIZ"
     git clone --quiet "$REPO" "$RAIZ"
@@ -152,14 +173,38 @@ paso "Base de datos"
 # escribe es una clave que alguien recuerda, y las que se recuerdan se
 # reutilizan. Queda solo en el .env, que es legible nada más por el
 # usuario de la aplicación.
-if sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$USUARIO'" | grep -q 1; then
-    echo "El rol $USUARIO ya existía; no se toca su clave."
+# Quien manda es el .env: si existe, trae la clave con la que la
+# aplicacion se conecta y el rol no se toca. Si no existe, la clave
+# que tenga el rol no le sirve a nadie -- nadie la sabe -- asi que se
+# le pone una nueva y se escribe en el .env mas abajo.
+#
+# Esto pasa de verdad: si una corrida crea el rol y se corta antes de
+# escribir el .env, la clave queda perdida. Antes el script se
+# plantaba y pedia borrar el rol a mano, cosa que encima falla cuando
+# el rol ya es dueño de la base.
+EXISTE_ROL="$(sudo -u postgres psql -tAc \
+    "SELECT 1 FROM pg_roles WHERE rolname='$USUARIO'")"
+
+if [[ -f "$APP/.env" ]] && grep -q '^DATABASE_URL=' "$APP/.env"; then
     CLAVE_BASE=""
+    echo "Ya hay un .env: se conserva la clave que tiene."
+    if [[ -z "$EXISTE_ROL" ]]; then
+        echo "AVISO: hay .env pero el rol $USUARIO no existe en"
+        echo "       PostgreSQL. Si la aplicación no conecta, borre"
+        echo "       el .env y vuelva a correr esto."
+    fi
 else
     CLAVE_BASE="$(openssl rand -base64 30 | tr -d '/+=' | head -c 32)"
-    sudo -u postgres psql -q -c \
-        "CREATE ROLE $USUARIO LOGIN PASSWORD '$CLAVE_BASE'"
-    echo "Rol de base de datos creado."
+    if [[ -n "$EXISTE_ROL" ]]; then
+        sudo -u postgres psql -q -c \
+            "ALTER ROLE $USUARIO WITH LOGIN PASSWORD '$CLAVE_BASE'"
+        echo "El rol ya existía y su clave no la sabía nadie: se le"
+        echo "puso una nueva."
+    else
+        sudo -u postgres psql -q -c \
+            "CREATE ROLE $USUARIO LOGIN PASSWORD '$CLAVE_BASE'"
+        echo "Rol de base de datos creado."
+    fi
 fi
 
 if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$BASE'" | grep -q 1; then
@@ -213,15 +258,7 @@ sudo -u postgres psql -q -d "$BASE" -c \
 # ---------------------------------------------------------------
 paso "Configuración de la aplicación"
 # ---------------------------------------------------------------
-if [[ -f "$APP/.env" ]]; then
-    echo "Ya había un .env; se deja como está."
-else
-    if [[ -z "$CLAVE_BASE" ]]; then
-        echo "ERROR: el rol de base de datos ya existía pero no hay .env,"
-        echo "       así que no sé su clave. Borre el rol y vuelva a"
-        echo "       correr esto, o escriba el .env a mano."
-        exit 1
-    fi
+if [[ -n "$CLAVE_BASE" ]]; then
     SECRETO="$(openssl rand -base64 48 | tr -d '\n')"
     cat > "$APP/.env" <<ENV
 # Generado por instalar_servidor.sh. No subir nunca a git.
@@ -252,6 +289,8 @@ MAIL_REMITENTE=
 MAIL_NOMBRE_REMITENTE=Totem Climb Gym
 ENV
     echo ".env generado con claves nuevas."
+else
+    echo "El .env que ya estaba se deja intacto."
 fi
 chown "$USUARIO:$USUARIO" "$APP/.env"
 chmod 600 "$APP/.env"
