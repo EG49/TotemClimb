@@ -123,9 +123,30 @@ if ! git config --global --get-all safe.directory 2>/dev/null \
 fi
 
 if [[ -d "$RAIZ/.git" ]]; then
+    # Este script vive DENTRO del repositorio que acaba de actualizar,
+    # asi que el reset puede estar reescribiendo el archivo que bash
+    # esta leyendo en este momento. Bash lo lee por posicion y no
+    # entero de una vez, de modo que si el contenido cambia a mitad de
+    # camino puede seguir ejecutando desde el byte equivocado del
+    # archivo nuevo -- y lo que pase despues es cualquier cosa.
+    #
+    # Por eso se mira si el script cambio y, si cambio, se vuelve a
+    # empezar con la version nueva. La variable evita que eso se
+    # repita para siempre.
+    antes="$(sha256sum "$0" 2>/dev/null | cut -d' ' -f1)"
+
     git -C "$RAIZ" fetch --quiet origin
     git -C "$RAIZ" reset --hard --quiet origin/main
     echo "Código actualizado a lo último de main."
+
+    despues="$(sha256sum "$0" 2>/dev/null | cut -d' ' -f1)"
+    if [[ -n "$antes" && "$antes" != "$despues" && -z "${TOTEM_REINICIADO:-}" ]]; then
+        echo "El instalador se actualizó a sí mismo. Empezando de nuevo"
+        echo "con la versión nueva."
+        echo
+        export TOTEM_REINICIADO=1
+        exec bash "$0" "$@"
+    fi
 else
     rm -rf "$RAIZ"
     git clone --quiet "$REPO" "$RAIZ"
