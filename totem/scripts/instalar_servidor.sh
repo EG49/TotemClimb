@@ -97,6 +97,29 @@ apt-get install -y -qq \
 dpkg-reconfigure -f noninteractive unattended-upgrades
 
 # ---------------------------------------------------------------
+paso "Hora del servidor"
+# ---------------------------------------------------------------
+# Los servidores vienen en UTC. El sistema pregunta la fecha con
+# date.today() en veintiseis sitios, sin saber nada de zonas
+# horarias, asi que la hora de la maquina ES la hora del gimnasio.
+#
+# Con el servidor en UTC, desde las 19:00 de Ecuador la fecha ya es
+# la del dia siguiente: una venta de las ocho de la noche del jueves
+# queda facturada el viernes, las membresias arrancan corridas un
+# dia, "Ingreso de hoy" se reinicia a las siete de la tarde y la
+# promo del jueves empieza a avisar el jueves por la noche.
+#
+# En la maquina de Windows no se veia porque ya estaba en hora local.
+ZONA="${TOTEM_ZONA:-America/Guayaquil}"
+if [[ "$(timedatectl show -p Timezone --value)" != "$ZONA" ]]; then
+    timedatectl set-timezone "$ZONA"
+    echo "Zona horaria puesta en $ZONA."
+else
+    echo "Ya estaba en $ZONA."
+fi
+echo "Ahora son las $(date '+%H:%M del %d/%m/%Y')."
+
+# ---------------------------------------------------------------
 paso "Creando el usuario del sistema"
 # ---------------------------------------------------------------
 # La aplicación no corre como root. Si algún día alguien encuentra la
