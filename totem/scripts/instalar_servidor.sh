@@ -284,6 +284,24 @@ sudo -u postgres psql -q -d "$BASE" -c \
      GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO $USUARIO;
      ALTER SCHEMA public OWNER TO $USUARIO"
 
+# La zona horaria de PostgreSQL es OTRA cosa que la del sistema.
+#
+# Doce columnas traen DEFAULT CURRENT_TIMESTAMP, asi que la hora de
+# cada factura, abono y registro de bitacora la pone la base, no
+# Python. El paquete de Debian deja a PostgreSQL en Etc/UTC y no le
+# hace caso a timedatectl, asi que el servidor puede estar en hora de
+# Ecuador y la base seguir cinco horas adelantada. Las ventas de la
+# noche caen en el dia siguiente y eso no se nota mirando la pantalla.
+#
+# Esto es lo mismo que la aplicacion fija por conexion en app/db.py.
+# Va en los dos lados a proposito: aqui queda bien lo que se consulte
+# con psql a mano, y alla queda bien aunque el servidor se reinstale.
+sudo -u postgres psql -q -c "ALTER SYSTEM SET timezone = '$ZONA'"
+sudo -u postgres psql -q -c "ALTER SYSTEM SET log_timezone = '$ZONA'"
+sudo -u postgres psql -q -c "SELECT pg_reload_conf()" >/dev/null
+echo "PostgreSQL en hora de $ZONA: $(sudo -u postgres psql -tAc \
+    "SELECT current_setting('TIMEZONE')")"
+
 # ---------------------------------------------------------------
 paso "Configuración de la aplicación"
 # ---------------------------------------------------------------
