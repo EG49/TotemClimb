@@ -77,52 +77,54 @@
     <span class="tag-total">{{ c.eventos|length }} inscripci{{ 'ón' if c.eventos|length == 1 else 'ones' }}</span>
   </div>
 
-  <table class="tabla-items" style="display:table;">
-    <thead>
-      <tr><th>Clase o evento</th><th>Tipo</th><th>Fecha</th><th>Estado</th><th>Agendado por</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for e in c.eventos %}
-      <tr>
-        <td><b>{{ e.titulo }}</b></td>
-        <td>
-          <span class="categoria-mini">
-            <i style="background:{{ e.categoria_color }}"></i>{{ e.categoria_nombre }}
-          </span>
-        </td>
-        <td>
-          {{ e.fecha.strftime('%d/%m/%Y') }}
-          <div class="meta">
-            {% if e.hora_inicio.strftime('%H:%M') == '00:00' and e.hora_fin.strftime('%H:%M') >= '23:59' %}
-              Todo el día
-            {% else %}
-              {{ e.hora_inicio.strftime('%H:%M') }} – {{ e.hora_fin.strftime('%H:%M') }}
+  <div class="tabla-ancha"><table class="tabla-items" style="display:table;">
+      <thead>
+        <tr><th>Clase o evento</th><th>Tipo</th><th>Fecha</th><th>Estado</th><th>Agendado por</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for e in c.eventos %}
+        <tr>
+          <td><b>{{ e.titulo }}</b></td>
+          <td>
+            <span class="categoria-mini">
+              <i style="background:{{ e.categoria_color }}"></i>{{ e.categoria_nombre }}
+            </span>
+          </td>
+          <td>
+            {{ e.fecha.strftime('%d/%m/%Y') }}
+            <div class="meta">
+              {% if e.hora_inicio.strftime('%H:%M') == '00:00' and e.hora_fin.strftime('%H:%M') >= '23:59' %}
+                Todo el día
+              {% else %}
+                {{ e.hora_inicio.strftime('%H:%M') }} – {{ e.hora_fin.strftime('%H:%M') }}
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <span class="pill {{ 'vigente' if e.es_proxima else 'sin_membresia' }}">
+              {{ 'Próxima' if e.es_proxima else 'Realizada' }}
+            </span>
+          </td>
+          <td>
+            {{ e.agendado_por }}
+            <div class="meta">{{ e.fecha_inscripcion.strftime('%d/%m/%Y %H:%M') }}</div>
+          </td>
+          <td>
+            {% if e.es_proxima %}
+            <form method="post"
+                  action="{{ url_for('calendario.quitar_inscrito', id_evento=e.id_evento, id_cliente=c.id_cliente) }}"
+                  onsubmit="return confirm('¿Quitar a {{ c.nombre }} de «{{ e.titulo }}»?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn-quieto chico">Quitar</button>
+            </form>
             {% endif %}
-          </div>
-        </td>
-        <td>
-          <span class="pill {{ 'vigente' if e.es_proxima else 'sin_membresia' }}">
-            {{ 'Próxima' if e.es_proxima else 'Realizada' }}
-          </span>
-        </td>
-        <td>
-          {{ e.agendado_por }}
-          <div class="meta">{{ e.fecha_inscripcion.strftime('%d/%m/%Y %H:%M') }}</div>
-        </td>
-        <td>
-          {% if e.es_proxima %}
-          <form method="post"
-                action="{{ url_for('calendario.quitar_inscrito', id_evento=e.id_evento, id_cliente=c.id_cliente) }}"
-                onsubmit="return confirm('¿Quitar a {{ c.nombre }} de «{{ e.titulo }}»?');">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-quieto chico">Quitar</button>
-          </form>
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  </div>
 </div>
 {% else %}
 <div class="card"><div class="vacio">No hay inscripciones con estos filtros.</div></div>

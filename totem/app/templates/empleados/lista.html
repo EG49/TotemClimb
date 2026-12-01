@@ -98,34 +98,35 @@
     De cada posible cliente asignado, cuántos
     terminaron inscribiéndose.
   </div>
-  <table class="tabla-items" style="display:table;">
-    <thead>
-      <tr><th>Coach</th><th>Asignados</th><th>Vinieron</th><th>Se inscribieron</th><th>Conversión</th></tr>
-    </thead>
-    <tbody>
-      {% for c in por_coach %}
-      <tr class="{{ 'inactiva' if not c.activo }}">
-        <td>
-          <a href="{{ url_for('empleados.editar', id_empleado=c.id_empleado) }}">{{ c.coach }}</a>
-          {% if not c.activo %}<span class="meta"> · inactivo</span>{% endif %}
-        </td>
-        <td>{{ c.asignados }}</td>
-        <td>{{ c.asistieron }}</td>
-        <td><b>{{ c.convertidos }}</b></td>
-        <td>
-          {% if c.asignados %}
-            <div class="barra" style="max-width:120px;">
-              <div class="barra-relleno" style="width:{{ c.tasa }}%"></div>
-            </div>
-            <span class="meta">{{ c.tasa }}%</span>
-          {% else %}
-            <span class="meta">—</span>
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="tabla-ancha"><table class="tabla-items" style="display:table;">
+      <thead>
+        <tr><th>Coach</th><th>Asignados</th><th>Vinieron</th><th>Se inscribieron</th><th>Conversión</th></tr>
+      </thead>
+      <tbody>
+        {% for c in por_coach %}
+        <tr class="{{ 'inactiva' if not c.activo }}">
+          <td>
+            <a href="{{ url_for('empleados.editar', id_empleado=c.id_empleado) }}">{{ c.coach }}</a>
+            {% if not c.activo %}<span class="meta"> · inactivo</span>{% endif %}
+          </td>
+          <td>{{ c.asignados }}</td>
+          <td>{{ c.asistieron }}</td>
+          <td><b>{{ c.convertidos }}</b></td>
+          <td>
+            {% if c.asignados %}
+              <div class="barra" style="max-width:120px;">
+                <div class="barra-relleno" style="width:{{ c.tasa }}%"></div>
+              </div>
+              <span class="meta">{{ c.tasa }}%</span>
+            {% else %}
+              <span class="meta">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endif %}
 {% endblock %}

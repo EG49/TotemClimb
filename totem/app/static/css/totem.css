@@ -491,7 +491,17 @@ tr.inactiva .nombre{ text-decoration:line-through; }
   padding:11px 10px; font-family:inherit; font-size:13.5px; text-align:center;
 }
 
+/* Caja que contiene el desborde de una tabla ancha. Sin ella, en el
+   celular la tabla ensancha el documento entero: la barra superior
+   mide el ancho de la ventana y el contenido mide mas, asi que al
+   desplazarse de lado la barra se queda corta. El desplazamiento
+   tiene que ocurrir dentro de la tabla, no en la pagina. */
+.tabla-ancha{ overflow-x:auto; }
 .tabla-items{ width:100%; border-collapse:collapse; display:none; }
+/* Sin esto el navegador pinta sus enlaces azules subrayados, que en
+   estas tablas se ven como un error de maquetacion. */
+.tabla-items a{ color:var(--teal-texto); text-decoration:none; font-weight:600; }
+.tabla-items a:hover{ text-decoration:underline; }
 .tabla-items th{
   text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.8px;
   color:var(--ink-soft); padding:9px 10px; border-bottom:1px solid var(--gray-light);
@@ -881,6 +891,10 @@ aside .nota-pie{ padding:0; border-top:0; }
 
 @media print{
   @page{ size:A4 portrait; margin:14mm; }
+
+  /* En papel no hay donde desplazarse: una caja con overflow recorta
+     las columnas que no entran y nadie se entera. */
+  .tabla-ancha{ overflow:visible; }
 
   /* Fuera todo lo que no es el comprobante. */
   .sidebar, .encabezado, .flash, .acciones, .nota-fiado,
