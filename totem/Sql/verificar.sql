@@ -163,10 +163,16 @@ SELECT CASE
            THEN 'OK    la base esta en hora de Ecuador ('
                 || current_setting('TIMEZONE') || ')'
          ELSE 'REVISAR la base esta en ' || current_setting('TIMEZONE')
-              || '. Si el servidor no esta en hora de Ecuador, las '
-              || 'facturas de la noche salen con la fecha del dia '
-              || 'siguiente. Se arregla con: '
-              || 'timedatectl set-timezone America/Guayaquil'
+              || '. Las facturas de la noche salen con la fecha del dia '
+              || 'siguiente. OJO: timedatectl NO arregla esto, solo '
+              || 'cambia el reloj del sistema operativo; PostgreSQL trae '
+              || 'su propia zona horaria. Se arregla con: '
+              || 'ALTER SYSTEM SET timezone = ''America/Guayaquil''; '
+              || 'ALTER SYSTEM SET log_timezone = ''America/Guayaquil''; '
+              || 'SELECT pg_reload_conf(); y luego systemctl restart totem '
+              || '(el pool conserva la zona vieja en las conexiones ya '
+              || 'abiertas). Las filas ya guardadas se corrigen aparte, '
+              || 'con Sql/corregir-horas-utc.sql'
        END;
 
 SELECT '';

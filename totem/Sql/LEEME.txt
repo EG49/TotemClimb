@@ -93,7 +93,7 @@ Las que dicen PENDIENTE no son errores: son cosas que se cargan
 desde la aplicación, no desde SQL.
 
 Si prefiere correrlos todos sin pensarlo, este es el orden. Son
-idempotentes: repetir uno que ya corriste no rompe nada.
+idempotentes: repetir uno que ya corrió no rompe nada.
 
     psql -U postgres -d totem -f alter-cobrar.sql
     psql -U postgres -d totem -f alter-empleados.sql
@@ -158,10 +158,21 @@ alter-correos-evento.sql
 
 verificar.sql
     No escribe nada. Lee la base y dictamina si está al día.
-    Corrélo siempre al terminar.
+    Córralo siempre al terminar.
+
+corregir-horas-utc.sql
+    Correccion de una sola vez, no es un alter. PostgreSQL trae su
+    propia zona horaria, que el paquete de Debian deja en Etc/UTC y
+    que timedatectl NO cambia. Como doce columnas ponen la hora con
+    DEFAULT CURRENT_TIMESTAMP, en el servidor todo quedo grabado
+    cinco horas adelantado. Este archivo retrocede esas filas.
+    Antes hay que arreglar la zona de la base; el propio archivo se
+    niega a correr si no. Deja una marca en configuracion para no
+    aplicarse dos veces, porque correrlo dos veces resta diez horas
+    y el resultado no se distingue de un dato bueno.
 
 limpiar-datos-de-prueba.sql
-    Solo si alguna vez corriste la versión VIEJA de pruebas_v4.sql,
+    Solo si alguna vez corrió la versión VIEJA de pruebas_v4.sql,
     que dejaba basura. Quita lo que haya dejado. La versión actual
     de pruebas_v4.sql ya no deja nada.
 
@@ -261,6 +272,6 @@ viejo aparecieron dos agujeros:
     "5 pases", que se perdía en la migración sin avisar.
 
 Los dos están corregidos. La moraleja: una migración que nadie
-probó de punta a punta no está probada. Si agregás un alter nuevo,
+probó de punta a punta no está probada. Si agrega un alter nuevo,
 corra la cadena completa sobre una base vieja antes de darla por
 buena.
