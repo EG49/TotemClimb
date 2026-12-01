@@ -6,6 +6,7 @@ instancias independientes en las pruebas.
 """
 
 import atexit
+import os
 from datetime import timedelta
 
 from flask import Flask
@@ -52,6 +53,33 @@ def crear_app(config_clase=Config) -> Flask:
     # atacante que puede hacerle iniciar sesion con SU cuenta ve
     # despues lo que la persona haga creyendo que es la suya.
     CSRFProtect(app)
+
+    # Que el navegador se entere cuando cambia el CSS.
+    #
+    # nginx sirve /static/ con "expires 30d", asi que el navegador se
+    # guarda totem.css y no vuelve a pedirlo en un mes. Como la
+    # direccion era siempre la misma, un arreglo visual se instalaba
+    # en el servidor y en el celular seguia viendose el diseño viejo:
+    # parecia que el arreglo no habia servido.
+    #
+    # Agregando la fecha del archivo a la direccion, cada cambio
+    # estrena direccion y el navegador lo pide de nuevo. Lo que no
+    # cambia se sigue guardando un mes, que es justo lo que se quiere.
+    #
+    # Va aqui y no en cada plantilla a proposito: asi cubre tambien
+    # las imagenes y el JavaScript, y nadie tiene que acordarse de
+    # ponerlo al agregar un archivo nuevo.
+    @app.url_defaults
+    def _version_de_estaticos(endpoint, valores):
+        if endpoint != "static" or "filename" not in valores:
+            return
+        ruta = os.path.join(app.static_folder, valores["filename"])
+        try:
+            valores["v"] = int(os.stat(ruta).st_mtime)
+        except OSError:
+            # Un archivo que no esta no debe tumbar la pagina: que
+            # siga sin version y que el 404 lo cuente el servidor.
+            pass
 
     # Lo primero que se configura, para que cualquier fallo posterior
     # (incluido el de la base) quede registrado.
