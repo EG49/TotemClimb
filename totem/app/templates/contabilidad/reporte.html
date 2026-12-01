@@ -131,21 +131,22 @@
     <div class="seccion">Lo más vendido</div>
     <div class="seccion-nota">Ítems con mayor monto en el período.</div>
     {% if datos.mas_vendidos %}
-      <table class="tabla-items" style="display:table;">
-        <thead><tr><th>Ítem</th><th>Unid.</th><th>Monto</th></tr></thead>
-        <tbody>
-          {% for i in datos.mas_vendidos %}
-          <tr>
-            <td>
-              {{ i.nombre }}
-              {% if i.tipo == 'plan' %}<span class="etiqueta-menor">Membresía</span>{% endif %}
-            </td>
-            <td>{{ i.unidades }}</td>
-            <td><b>{{ monto(i.monto) }}</b></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="tabla-ancha"><table class="tabla-items" style="display:table;">
+          <thead><tr><th>Ítem</th><th>Unid.</th><th>Monto</th></tr></thead>
+          <tbody>
+            {% for i in datos.mas_vendidos %}
+            <tr>
+              <td>
+                {{ i.nombre }}
+                {% if i.tipo == 'plan' %}<span class="etiqueta-menor">Membresía</span>{% endif %}
+              </td>
+              <td>{{ i.unidades }}</td>
+              <td><b>{{ monto(i.monto) }}</b></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% else %}
       <div class="vacio">Sin ventas en este período.</div>
     {% endif %}

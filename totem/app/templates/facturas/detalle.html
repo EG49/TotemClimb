@@ -56,22 +56,24 @@
     </div>
   </div>
 
-  <table class="tabla-items" style="display:table; margin-top:18px;">
-    <thead><tr><th>Ítem</th><th>Cant.</th><th>P. unit.</th><th>Subtotal</th></tr></thead>
-    <tbody>
-      {% for d in factura.detalle %}
-      <tr>
-        <td>
-          {{ d.nombre }}
-          {% if d.tipo == 'plan' %}<span class="etiqueta-menor">Membresía</span>{% endif %}
-        </td>
-        <td>{{ d.cantidad }}</td>
-        <td>${{ '%.2f'|format(d.precio_unitario) }}</td>
-        <td><b>${{ '%.2f'|format(d.subtotal) }}</b></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="tabla-ancha"><table class="tabla-items" style="display:table; margin-top:18px;">
+      <thead><tr><th>Ítem</th><th>Cant.</th><th>P. unit.</th><th>Subtotal</th></tr></thead>
+      <tbody>
+        {% for d in factura.detalle %}
+        <tr>
+          <td>
+            {{ d.nombre }}
+            {% if d.tipo == 'plan' %}<span class="etiqueta-menor">Membresía</span>{% endif %}
+          </td>
+          <td>{{ d.cantidad }}</td>
+          <td>${{ '%.2f'|format(d.precio_unitario) }}</td>
+          <td><b>${{ '%.2f'|format(d.subtotal) }}</b></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  </div>
 
   <div class="totales comp-totales">
     {# Las líneas suman de arriba abajo: base + IVA = total.
@@ -124,32 +126,33 @@
 {% if envios %}
 <div class="tarjeta" style="margin-top:22px;">
   <div class="seccion">Envíos por correo</div>
-  <table class="tabla-items" style="display:table; margin-top:12px;">
-    <tbody>
-      {% for envio in envios %}
-        <tr>
-          <td>
-            {{ envio.destinatario }}
-            {% if envio.estado == 'REBOTADO' %}
-              <div class="meta nota" style="color:var(--error);">
-                No se pudo entregar{% if envio.motivo %} — {{ envio.motivo }}{% endif %}
-              </div>
-            {% endif %}
-          </td>
-          <td class="meta">{{ envio.enviado_en.strftime('%d/%m/%Y %H:%M') }}</td>
-          <td style="text-align:right;">
-            {% if envio.estado == 'REBOTADO' %}
-              <span class="pill vencido">Rebotó</span>
-            {% elif envio.estado == 'FALLIDO' %}
-              <span class="pill por_vencer">No salió</span>
-            {% else %}
-              <span class="pill vigente">Enviado</span>
-            {% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="tabla-ancha"><table class="tabla-items" style="display:table; margin-top:12px;">
+      <tbody>
+        {% for envio in envios %}
+          <tr>
+            <td>
+              {{ envio.destinatario }}
+              {% if envio.estado == 'REBOTADO' %}
+                <div class="meta nota" style="color:var(--error);">
+                  No se pudo entregar{% if envio.motivo %} — {{ envio.motivo }}{% endif %}
+                </div>
+              {% endif %}
+            </td>
+            <td class="meta">{{ envio.enviado_en.strftime('%d/%m/%Y %H:%M') }}</td>
+            <td style="text-align:right;">
+              {% if envio.estado == 'REBOTADO' %}
+                <span class="pill vencido">Rebotó</span>
+              {% elif envio.estado == 'FALLIDO' %}
+                <span class="pill por_vencer">No salió</span>
+              {% else %}
+                <span class="pill vigente">Enviado</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% if envios | selectattr('estado', 'equalto', 'REBOTADO') | list %}
     <div class="meta nota" style="margin-top:10px;">
       Un correo que rebota no se reintenta solo: corrija la dirección en

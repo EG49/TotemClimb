@@ -175,28 +175,29 @@
       {% if posibles %}
         <hr class="divisor">
         <div class="seccion">Sus posibles clientes</div>
-        <table class="tabla-items" style="display:table;">
-          <tbody>
-            {% for p in posibles %}
-            <tr>
-              <td>
-                <a href="{{ url_for('posibles.editar', id_posible=p.id_posible) }}">
-                  {{ p.nombre_completo }}
-                </a>
-                {% if p.fecha_clase %}
-                  <div class="meta">{{ p.fecha_clase.strftime('%d/%m/%Y') }}</div>
-                {% endif %}
-              </td>
-              <td style="text-align:right;">
-                <span class="pill {{ {'convertido':'vigente', 'asistio':'por_vencer',
-                                      'no_asistio':'vencido', 'agendado':'sin_membresia'}[p.estado] }}">
-                  {{ p.estado_etiqueta }}
-                </span>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+        <div class="tabla-ancha"><table class="tabla-items" style="display:table;">
+            <tbody>
+              {% for p in posibles %}
+              <tr>
+                <td>
+                  <a href="{{ url_for('posibles.editar', id_posible=p.id_posible) }}">
+                    {{ p.nombre_completo }}
+                  </a>
+                  {% if p.fecha_clase %}
+                    <div class="meta">{{ p.fecha_clase.strftime('%d/%m/%Y') }}</div>
+                  {% endif %}
+                </td>
+                <td style="text-align:right;">
+                  <span class="pill {{ {'convertido':'vigente', 'asistio':'por_vencer',
+                                        'no_asistio':'vencido', 'agendado':'sin_membresia'}[p.estado] }}">
+                    {{ p.estado_etiqueta }}
+                  </span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       {% endif %}
     </div>
     {% endif %}

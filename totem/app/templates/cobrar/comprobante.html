@@ -66,22 +66,24 @@
     </span>
   </div>
 
-  <table class="tabla-items" style="display:table; margin-top:18px;">
-    <thead><tr><th>Ítem</th><th>Cant.</th><th>P. unit.</th><th>Subtotal</th></tr></thead>
-    <tbody>
-      {% for d in factura.detalle %}
-      <tr>
-        <td>
-          {{ d.nombre }}
-          {% if d.tipo == 'plan' %}<span class="etiqueta-menor">Membresía</span>{% endif %}
-        </td>
-        <td>{{ d.cantidad }}</td>
-        <td>${{ '%.2f'|format(d.precio_unitario) }}</td>
-        <td><b>${{ '%.2f'|format(d.subtotal) }}</b></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="tabla-ancha"><table class="tabla-items" style="display:table; margin-top:18px;">
+      <thead><tr><th>Ítem</th><th>Cant.</th><th>P. unit.</th><th>Subtotal</th></tr></thead>
+      <tbody>
+        {% for d in factura.detalle %}
+        <tr>
+          <td>
+            {{ d.nombre }}
+            {% if d.tipo == 'plan' %}<span class="etiqueta-menor">Membresía</span>{% endif %}
+          </td>
+          <td>{{ d.cantidad }}</td>
+          <td>${{ '%.2f'|format(d.precio_unitario) }}</td>
+          <td><b>${{ '%.2f'|format(d.subtotal) }}</b></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+  </div>
 
   <div class="totales comp-totales">
     {# Las líneas suman de arriba abajo: base + IVA = total.

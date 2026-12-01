@@ -136,21 +136,22 @@
 {% if historial %}
   <div class="tarjeta">
     <h2 class="titulo-seccion">Cargas confirmadas</h2>
-    <table class="tabla-items" style="display:table; margin-top:12px;">
-      <thead>
-        <tr><th>Día</th><th>Qué</th><th>Ventas</th><th>Quién</th></tr>
-      </thead>
-      <tbody>
-        {% for h in historial %}
-          <tr>
-            <td>{{ h.dia.strftime('%d/%m/%Y') }}</td>
-            <td>{{ h.tipo }}</td>
-            <td>{{ h.facturas }}</td>
-            <td class="meta">{{ h.quien or '—' }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="tabla-ancha"><table class="tabla-items" style="display:table; margin-top:12px;">
+        <thead>
+          <tr><th>Día</th><th>Qué</th><th>Ventas</th><th>Quién</th></tr>
+        </thead>
+        <tbody>
+          {% for h in historial %}
+            <tr>
+              <td>{{ h.dia.strftime('%d/%m/%Y') }}</td>
+              <td>{{ h.tipo }}</td>
+              <td>{{ h.facturas }}</td>
+              <td class="meta">{{ h.quien or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 {% endif %}
 {% endblock %}
