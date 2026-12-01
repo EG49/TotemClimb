@@ -68,6 +68,39 @@ def rutas_del_menu(pagina):
     return vistas
 
 
+def barra_no_crece(pagina):
+    """La barra superior no debe engordar cuando la pagina es corta.
+
+    .app es un grid con min-height:100vh. Cuando el contenido es mas
+    corto que la pantalla, el sobrante se reparte entre las filas
+    automaticas y la barra se lleva su parte: con un solo empleado en
+    pantalla crecia de 62 px a mas de 200.
+
+    La prueba vacia main a proposito en vez de confiar en que alguna
+    pantalla tenga poco contenido. Esa confianza fue justamente lo que
+    escondio el defecto: en la base de desarrollo todas las pantallas
+    tenian datos de sobra, y en el gimnasio recien instalado no.
+    """
+    pagina.goto(f"{BASE}/")
+    normal = pagina.evaluate(
+        "() => Math.round(document.querySelector('.barra-movil')"
+        ".getBoundingClientRect().height)")
+    pagina.evaluate(
+        "() => { document.querySelector('main').innerHTML = "
+        "'<p>pagina corta a proposito</p>'; }")
+    pagina.wait_for_timeout(150)
+    corta = pagina.evaluate(
+        "() => Math.round(document.querySelector('.barra-movil')"
+        ".getBoundingClientRect().height)")
+    print(f"\nbarra superior: {normal} px con la pagina llena, "
+          f"{corta} px con la pagina corta")
+    if corta > normal + TOLERANCIA:
+        return (f"la barra superior crece de {normal} a {corta} px cuando "
+                "la pagina es corta. Falta grid-template-rows:auto 1fr "
+                "en .app dentro de @media (max-width:900px)")
+    return None
+
+
 def entrar(pagina):
     pagina.goto(f"{BASE}/login")
     if pagina.locator('input[name="usuario"]').count():
@@ -105,16 +138,23 @@ def main():
                 fallas.append((ruta, quienes))
             else:
                 print(f"  {ruta:26} ok")
+
+        problema = barra_no_crece(pagina)
+        if problema:
+            fallas.append(("barra superior", problema))
         navegador.close()
 
     print()
     if fallas:
-        print(f"{len(fallas)} pantalla(s) no entran en un celular:")
+        print(f"{len(fallas)} problema(s) en pantalla de celular:")
         for ruta, motivo in fallas:
             print(f"  {ruta}: {motivo}")
-        print("\nUna tabla ancha va envuelta en <div class=\"tabla-ancha\">,")
-        print("para que el desplazamiento quede dentro de la tabla y no")
-        print("ensanche la pagina.")
+        # El consejo solo si viene al caso: un remedio que no aplica
+        # manda a buscar el problema donde no esta.
+        if any(ruta != "barra superior" for ruta, _ in fallas):
+            print("\nUna tabla ancha va envuelta en <div class=\"tabla-ancha\">,")
+            print("para que el desplazamiento quede dentro de la tabla y no")
+            print("ensanche la pagina.")
         sys.exit(1)
     print("todas las pantallas entran en un celular")
 

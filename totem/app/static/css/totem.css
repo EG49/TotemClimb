@@ -170,7 +170,15 @@ td{ padding:13px 18px; border-top:1px solid var(--gray-light); font-size:13.5px;
 body.sin-scroll{ overflow:hidden; }
 
 @media (max-width:900px){
-  .app{ grid-template-columns:1fr; }
+  /* Las dos filas se declaran a proposito: la barra se queda con lo
+     que mide, y main se lleva todo lo que sobre.
+     .app es un grid con min-height:100vh. Cuando la pagina es mas
+     corta que la pantalla, el sobrante se reparte entre las filas
+     automaticas, y la barra superior se llevaba su parte: con una
+     sola ficha en pantalla crecia de 62 px a mas de 200 y ocupaba un
+     tercio del celular. En las pantallas llenas no se notaba nada,
+     porque no sobraba espacio que repartir. */
+  .app{ grid-template-columns:1fr; grid-template-rows:auto 1fr; }
 
   .barra-movil{
     display:flex; align-items:center; gap:14px;
