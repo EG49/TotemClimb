@@ -25,7 +25,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from flask import current_app
 
 from app.db import obtener_cursor
-from app.models.catalogo import DIAS_SEMANA, MES
+from app.models.catalogo import DIA, DIAS_SEMANA, MES
 from app.models.factura import (
     CENTAVO,
     EMITIDA,
@@ -164,6 +164,8 @@ class CobroService:
                         permite_descuento=plan.permite_descuento,
                         permite_pareja=plan.permite_pareja,
                         dia_semana=plan.dia_semana,
+                        es_pase_de_un_dia=(plan.unidad_duracion == DIA
+                                           and plan.duracion == 1),
                     )
                 )
             else:
@@ -268,6 +270,35 @@ class CobroService:
                     f"{DIAS_SEMANA[linea.dia_semana]} y hoy es "
                     f"{DIAS_SEMANA[hoy]}. Si de todos modos se la quiere "
                     "dar, confirme para continuar."
+                )
+
+        # Un pase del día sobre una vigencia que sigue corriendo.
+        #
+        # Los planes se encadenan a propósito: quien renueva el mes antes
+        # de que se le acabe no pierde los días que ya pagó. Aplicado al
+        # pase del día eso da un resultado que nadie pidió. Tres pases
+        # comprados hoy no quedan como tres entradas para usar cuando se
+        # quiera, sino como tres días corridos: hoy, mañana y pasado.
+        #
+        # Quien compra tres pases casi siempre quiere venir tres días
+        # distintos, no tres seguidos. Eso va a resolverlo el paquete de
+        # entradas cuando el torniquete las descuente; mientras tanto,
+        # que no pase de largo sin que nadie se entere.
+        #
+        # Se avisa y se deja cobrar, igual que con la promo atada a un
+        # día: el gimnasio puede tener una razón, pero no por descuido.
+        if formulario.get("confirmar_pase") != "si" and cliente is not None:
+            pase = next((l for l in lineas if l.es_pase_de_un_dia), None)
+            if pase is not None and cliente.fecha_fin is not None \
+                    and cliente.fecha_fin >= date.today():
+                errores["pase_encadenado"] = (
+                    f"{cliente.nombre_completo} ya tiene acceso hasta el "
+                    f"{cliente.fecha_fin.strftime('%d/%m/%Y')}. Otro "
+                    f"'{pase.nombre}' no le suma una entrada suelta: le "
+                    "corre la vigencia un día más, a continuación de la "
+                    "que ya tiene. Si quiere venir en días separados, "
+                    "conviene un paquete de pases. Confirme para "
+                    "continuar de todos modos."
                 )
 
         # Descuento

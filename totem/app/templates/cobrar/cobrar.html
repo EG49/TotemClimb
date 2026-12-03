@@ -169,6 +169,14 @@
       <input type="hidden" name="confirmar_dia" value="si">
       {% endif %}
 
+      {# Un pase del dia encima de una vigencia que sigue corriendo.
+         Tampoco se bloquea: se corre la vigencia un dia mas, que es
+         legitimo si el socio lo entiende asi. Lo que no puede es
+         pasar por descuido creyendo que compro una entrada suelta. #}
+      {% if errores.get('pase_encadenado') %}
+      <input type="hidden" name="confirmar_pase" value="si">
+      {% endif %}
+
       <button type="submit" class="btn-primary ancho" id="btn-cobrar" disabled>
         Generar factura
       </button>
@@ -179,6 +187,7 @@
 <script>
   const IVA = {{ iva }};
   const CONFIRMA_DIA = {{ 'true' if errores.get('dia_semana') else 'false' }};
+  const CONFIRMA_PASE = {{ 'true' if errores.get('pase_encadenado') else 'false' }};
   let items = [];
 
   // Si el cobro volvio con un error de validacion, lo que ya estaba
@@ -323,7 +332,7 @@
     // dice: el aviso de arriba se puede pasar por alto, el boton que
     // se va a pulsar no.
     document.getElementById('btn-cobrar').textContent =
-      CONFIRMA_DIA ? 'Cobrar de todos modos'
+      (CONFIRMA_DIA || CONFIRMA_PASE) ? 'Cobrar de todos modos'
       : (fiar ? 'Generar factura (por cobrar)' : 'Generar factura');
   }
 
