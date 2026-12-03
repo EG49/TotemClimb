@@ -65,12 +65,14 @@ def cobrar():
                 g.empleado["id_empleado"],
             )
         except ErrorValidacion as e:
-            # El aviso de que un plan es de otro día no es un error:
-            # se puede continuar confirmando. Sale en amarillo para
-            # que no se lea como "esto no se puede hacer".
-            solo_el_dia = set(e.errores) == {"dia_semana"}
+            # Hay avisos que no son errores: se puede continuar
+            # confirmando. Salen en amarillo para que no se lean como
+            # "esto no se puede hacer". Si vino cualquier otra cosa
+            # junto con el aviso, manda el error y va en rojo.
+            AVISOS = {"dia_semana", "pase_encadenado"}
+            solo_avisos = bool(e.errores) and set(e.errores) <= AVISOS
             flash(list(e.errores.values())[0],
-                  "aviso" if solo_el_dia else "error")
+                  "aviso" if solo_avisos else "error")
             seleccionado = request.form.get("id_cliente", type=int)
             id_pareja = request.form.get("id_cliente_pareja", type=int)
             # Lo que ya estaba agregado vuelve a la pantalla. Antes se
