@@ -45,7 +45,7 @@
       <div class="seccion-nota">Productos y planes de membresía en una sola lista.</div>
 
       <div class="fila-agregar">
-        <select id="sel-item">
+        <select id="sel-item" onchange="ajustarCantidad()">
           <option value="">Seleccionar ítem...</option>
           {% if catalogo.productos %}
           <optgroup label="Productos">
@@ -73,6 +73,11 @@
         <input type="number" id="cantidad" value="1" min="1" max="99" title="Cantidad">
         <button type="button" class="btn-ghost" onclick="agregarItem()">Agregar</button>
       </div>
+      {# La casilla desactivada ya dice que no se puede cambiar. Quien
+         cobra conoce el producto: no hace falta explicarle su propio
+         negocio. Solo queda un mensaje para lo que no es evidente,
+         que es intentar agregar dos veces el mismo plan. #}
+      <div class="aviso-bloqueo" id="aviso-cantidad" style="display:none"></div>
 
       <table class="tabla-items" id="tabla-items">
         <thead>
@@ -219,6 +224,17 @@
   // 8.475 tiene que dar 8.48 y no 8.47.
   const redondear = n => Math.round((n + Number.EPSILON) * 100) / 100;
 
+  function ajustarCantidad(){
+    const sel = document.getElementById('sel-item');
+    const caja = document.getElementById('cantidad');
+    const esPlan = sel.value && sel.value.split('|')[0] === 'plan';
+    // Desactivada y en 1 cuando es un plan. Antes seguia activa,
+    // aceptaba cualquier numero y lo descartaba sin avisar.
+    caja.disabled = esPlan;
+    if (esPlan) caja.value = 1;
+    document.getElementById('aviso-cantidad').style.display = 'none';
+  }
+
   function agregarItem(){
     const sel = document.getElementById('sel-item');
     const opcion = sel.selectedOptions[0];
@@ -231,7 +247,14 @@
 
     const yaEsta = items.find(i => i.tipo === tipo && i.id_item == id);
     if (yaEsta) {
-      if (esPlan) return;           // no tiene sentido repetir un plan
+      if (esPlan) {                 // repetirlo no suma: se encadenaria
+        const aviso = document.getElementById('aviso-cantidad');
+        aviso.textContent = `"${opcion.dataset.nombre}" ya está en la lista.`;
+        aviso.style.display = 'block';
+        sel.value = '';
+        document.getElementById('cantidad').disabled = false;
+        return;
+      }
       yaEsta.cantidad += cantidad;
     } else {
       items.push({
@@ -243,6 +266,7 @@
       });
     }
     sel.value = ''; document.getElementById('cantidad').value = 1;
+    ajustarCantidad();
     pintar();
   }
 
