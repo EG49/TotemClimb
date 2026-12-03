@@ -64,8 +64,8 @@ def limpiar(valor) -> str:
 # Sin esto, 'No tiene' en el segundo nombre termina formando parte del
 # nombre: 'Piero No Tiene Marotti'. Entra sin error y queda asi para
 # siempre en las facturas.
-RELLENO = re.compile(r"^(no\s*tiene|ningun[oa]?|n/?a|n/?r|no\s*aplica|"
-                     r"sin\s*\w+|no|[-_.·x]+)$", re.I)
+RELLENO = re.compile(r"^(no\s*tiene|ningun[oa]?|n[./\\-]?a\.?|n[./\\-]?r\.?|"
+                     r"no\s*aplica|sin\s*\w+|no|s/?n|[-_.·x]+)$", re.I)
 
 
 def nombre_propio(texto: str) -> str:
@@ -177,6 +177,40 @@ def edad_a(nacimiento, hoy):
         (hoy.month, hoy.day) < (nacimiento.month, nacimiento.day))
 
 
+def partir_representante(completo: str, apellidos_del_menor: str):
+    """Separa el nombre del representante en nombre y apellido.
+
+    La planilla pide el representante en una sola casilla, y la base
+    necesita las dos partes. En un nombre como 'Manuel Jesus Melena' no
+    hay forma de saber por la forma cual es cual: 'Jesus' puede ser
+    segundo nombre o primer apellido.
+
+    La pista buena es el menor: un representante casi siempre comparte
+    apellido con el chico. Se busca la primera palabra que coincida con
+    alguno de los apellidos del menor, y ahi empieza el apellido.
+
+    Lo que no coincide no se adivina. Un apellido partido mal queda en
+    las facturas y en los correos, y nadie lo revisa despues.
+    """
+    completo = limpiar(completo)
+    if not completo:
+        return None, None, None
+    palabras = completo.split()
+    if len(palabras) < 2:
+        return (None, None,
+                f"el representante '{completo}' no tiene nombre y apellido "
+                "separables")
+    del_menor = {sin_tildes(a.lower()) for a in apellidos_del_menor.split()}
+    for i in range(1, len(palabras)):
+        if sin_tildes(palabras[i].lower()) in del_menor:
+            return " ".join(palabras[:i]), " ".join(palabras[i:]), None
+    # Sin apellido en comun: puede ser legitimo (un padrastro, una tia
+    # por el otro lado) o puede ser que la familia escribio todo junto.
+    return (None, None,
+            f"el representante '{completo}' no comparte apellido con "
+            f"'{apellidos_del_menor}': indique donde termina el nombre")
+
+
 def leer(ruta):
     hoja = openpyxl.load_workbook(ruta, data_only=True).active
     filas = []
@@ -281,6 +315,15 @@ def procesar(filas):
                            "cedula: la base NO lo va a rechazar y quedaria "
                            "cargado dos veces"})
 
+    for r in clientes:
+        nombre_r, apellido_r, aviso = partir_representante(
+            r["representante"], r["apellido"])
+        r["nombre_rep"], r["apellido_rep"] = nombre_r, apellido_r
+        if aviso:
+            revisar.append({"fila": r["fila"],
+                            "quien": f"{r['nombre']} {r['apellido']}",
+                            "gravedad": "decision", "detalle": aviso})
+
     # --- Representantes, sin repetir ---
     representantes = {}
     for r in clientes:
@@ -290,6 +333,7 @@ def procesar(filas):
         if clave not in representantes:
             representantes[clave] = {
                 "nombre_completo": r["representante"],
+                "nombre": r.get("nombre_rep"), "apellido": r.get("apellido_rep"),
                 "correo": r["correo_rep"], "telefono": r["telefono_rep"],
                 "a_cargo": []}
         representantes[clave]["a_cargo"].append(
@@ -328,11 +372,15 @@ def escribir(clientes, representantes, revisar, salida):
             h.cell(row=h.max_row, column=columna_estado).fill = rojo
 
     h2 = libro.create_sheet("Representantes")
-    encabezar(h2, ["nombre_completo", "correo", "telefono", "menores_a_cargo",
-                   "quienes"])
+    encabezar(h2, ["nombre_completo", "nombre", "apellido", "correo",
+                   "telefono", "menores_a_cargo", "quienes"])
     for r in representantes:
-        h2.append([r["nombre_completo"], r["correo"], r["telefono"],
-                   len(r["a_cargo"]), ", ".join(r["a_cargo"])])
+        h2.append([r["nombre_completo"], r["nombre"], r["apellido"],
+                   r["correo"], r["telefono"], len(r["a_cargo"]),
+                   ", ".join(r["a_cargo"])])
+        if not r["nombre"]:
+            for celda in h2[h2.max_row]:
+                celda.fill = rojo
 
     h3 = libro.create_sheet("Revisar")
     encabezar(h3, ["fila", "quien", "gravedad", "detalle"])
