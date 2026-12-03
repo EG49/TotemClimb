@@ -66,6 +66,12 @@
       {% endfor %}
     </select>
   </div>
+  {# Las tres cosas de abajo salen del XML que este sistema envio al
+     SRI. Con la emision apagada ese XML no existe, asi que el filtro
+     no filtra nada y la columna sale siempre vacia. Se ocultan con el
+     mismo interruptor que el resto; si algun dia se vuelve a emitir,
+     vuelven solas. #}
+  {% if sri_activo %}
   <div class="campo-filtro">
     <label>SRI</label>
     <select name="sri">
@@ -87,6 +93,7 @@
       {% endfor %}
     </select>
   </div>
+  {% endif %}
   <div class="campo-filtro">
     <label>Tipo</label>
     <select name="tipo">
@@ -171,7 +178,8 @@
   <table>
     <thead>
       <tr><th>N° factura</th><th>Cliente</th><th>Fecha</th><th>Ítems</th>
-          <th>Método</th><th>Monto</th><th>Estado</th><th>SRI</th><th></th></tr>
+          <th>Método</th><th>Monto</th><th>Estado</th>
+          {% if sri_activo %}<th>SRI</th>{% endif %}<th></th></tr>
     </thead>
     <tbody>
       {% for f in facturas %}
@@ -214,6 +222,7 @@
            que se envió, no de la cédula que el cliente tiene hoy: si
            se le corrige la cédula después, la factura tiene que
            seguir diciendo lo que realmente se mandó. #}
+        {% if sri_activo %}
         <td>
           {% if f.sri_estado == 'AUTORIZADA' %}
             <span class="pill vigente">Autorizada</span>
@@ -233,6 +242,7 @@
             </div>
           {% endif %}
         </td>
+        {% endif %}
 
         <td>
           <div class="acciones">
@@ -256,7 +266,7 @@
 
       {% if f.n_abonos %}
       <tr class="fila-abonos" id="abonos-{{ f.id_factura }}" style="display:none">
-        <td colspan="8">
+        <td colspan="{{ 9 if sri_activo else 8 }}">
           <div class="abonos-titulo">Historial de abonos · {{ f.numero_factura }}</div>
           <ul class="lista-abonos">
             {% for a in abonos.get(f.id_factura, []) %}
@@ -280,7 +290,7 @@
       {% endif %}
 
       {% else %}
-      <tr><td colspan="8" class="vacio">No hay facturas con estos filtros.</td></tr>
+      <tr><td colspan="{{ 9 if sri_activo else 8 }}" class="vacio">No hay facturas con estos filtros.</td></tr>
       {% endfor %}
     </tbody>
   </table>
