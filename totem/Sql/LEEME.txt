@@ -26,7 +26,7 @@ Es la única pregunta que importa. La respuesta cambia todo.
     -> Nunca corras totem-schema-v4.sql encima: fallaría, y si
        no fallara te borraría todo.
 
-Si no está seguro de en cuál está, corra verificar.sql y él le
+Si no está seguro de en cuál está, corra verificar.sql y él se
 lo dice.
 
 
@@ -155,6 +155,14 @@ alter-precios-iva.sql
 alter-correos-evento.sql
     Las cuatro claves de configuración con los datos del gimnasio
     que salen en los correos, y las acciones nuevas de bitácora.
+
+alter-datos-juveniles.sql
+    Tres campos nuevos en clientes: tipo_sangre, direccion y
+    parentesco_representante. Vienen de la planilla de juveniles
+    2026. El tipo de sangre lleva restricción a los ocho grupos
+    reales, porque en la planilla el mismo grupo llegó escrito de
+    once formas y así no sirve para buscarlo en una urgencia.
+    Acepta nulo: varias familias contestaron que no lo saben.
 
 verificar.sql
     No escribe nada. Lee la base y dictamina si está al día.
