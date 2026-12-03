@@ -21,6 +21,9 @@ CAMPOS = (
     "seguro_nombre",
     "seguro_numero",
     "id_representante",
+    "tipo_sangre",
+    "direccion",
+    "parentesco_representante",
 )
 
 # Trae la membresía ACTIVA más reciente de cada cliente. LATERAL permite
@@ -29,6 +32,7 @@ _SELECT_BASE = """
     SELECT c.id_cliente, c.nombre, c.apellido, c.cedula, c.fecha_nacimiento,
            c.correo, c.telefono, c.genero, c.contacto_emergencia, c.referencia,
            c.seguro_nombre, c.seguro_numero, c.id_representante, c.fecha_registro,
+           c.tipo_sangre, c.direccion, c.parentesco_representante,
            c.correo_rebotado_en, c.correo_rebote_motivo,
            r.nombre || ' ' || r.apellido AS representante_nombre,
            (SELECT count(*) FROM clientes h

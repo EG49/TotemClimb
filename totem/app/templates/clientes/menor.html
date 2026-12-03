@@ -24,7 +24,15 @@
 </div>
 <div class="page-sub">
   {% if cliente.edad is not none %}{{ cliente.edad }} años · {% endif %}
-  Representado por {{ cliente.representante_nombre }}
+  {% if cliente.parentesco_representante %}
+    {{ ETIQUETA_PARENTESCO[cliente.parentesco_representante] }}:
+  {% else %}
+    Representado por
+  {% endif %}
+  {{ cliente.representante_nombre }}
+  {% if cliente.tipo_sangre %}
+    <span class="pill sangre" title="Tipo de sangre">{{ cliente.tipo_sangre }}</span>
+  {% endif %}
 </div>
 
 {% if cliente.cumplio_mayoria %}
@@ -52,6 +60,25 @@
     {{ campo('apellido', 'Apellido') }}
     {{ campo('fecha_nacimiento', 'Fecha de nacimiento', tipo='date') }}
     {{ campo('cedula', 'Cédula', marcador='0912345678', opcional=true) }}
+    <div class="campo">
+      <label for="tipo_sangre">Tipo de sangre <span class="opcional">(opcional)</span></label>
+      <select id="tipo_sangre" name="tipo_sangre">
+        <option value="">No lo sé</option>
+        {% for s in TIPOS_SANGRE %}
+          <option value="{{ s }}" {{ 'selected' if datos.get('tipo_sangre') == s }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="parentesco_representante">El representante es su...</label>
+      <select id="parentesco_representante" name="parentesco_representante">
+        <option value="">Seleccionar...</option>
+        {% for pa in PARENTESCOS %}
+          <option value="{{ pa }}" {{ 'selected' if datos.get('parentesco_representante') == pa }}>{{ ETIQUETA_PARENTESCO[pa] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {{ campo('direccion', 'Dirección', marcador='Calle, sector, referencia', opcional=true, ancho='ancho') }}
   </div>
 
   <div class="acciones-formulario">

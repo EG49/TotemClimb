@@ -46,6 +46,9 @@ class Cliente:
     seguro_numero: str | None = None
     id_representante: int | None = None
     fecha_registro: datetime | None = None
+    tipo_sangre: str | None = None
+    direccion: str | None = None
+    parentesco_representante: str | None = None
 
     # Datos que vienen de otras tablas en el listado y el detalle.
     representante_nombre: str | None = None
