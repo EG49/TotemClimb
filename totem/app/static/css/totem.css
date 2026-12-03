@@ -1117,3 +1117,9 @@ aside .nota-pie{ padding:0; border-top:0; }
 @media (max-width:760px) and (prefers-reduced-motion:reduce){
   .flecha-fila{ transition:none; }
 }
+
+/* El tipo de sangre va en rojo a proposito: es lo que alguien tiene
+   que encontrar de un vistazo cuando pasa algo en el muro, no un dato
+   mas de la ficha. */
+.pill.sangre{ background:#C0392B; color:#fff; font-weight:700;
+              letter-spacing:.3px; }

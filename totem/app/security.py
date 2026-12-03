@@ -102,3 +102,20 @@ def registrar_contexto(app) -> None:
         from app.services.sri_service import ServicioSri
 
         return {"sri_activo": ServicioSri().emite_este_sistema()}
+
+    @app.context_processor
+    def _inyectar_listas():
+        """Las opciones de las listas desplegables, desde el servicio.
+
+        Si la plantilla las escribe a mano y el servicio las valida por
+        su cuenta, las dos listas se separan con el primer cambio: se
+        agrega una opcion a la pantalla, el servidor la rechaza, y el
+        mensaje dice que hay que elegir una opcion valida de una lista
+        donde esa opcion aparece. Una sola fuente evita esa discusion.
+        """
+        from app.services.cliente_service import (
+            ETIQUETA_PARENTESCO, GENEROS, PARENTESCOS, TIPOS_SANGRE)
+
+        return {"GENEROS": GENEROS, "TIPOS_SANGRE": TIPOS_SANGRE,
+                "PARENTESCOS": PARENTESCOS,
+                "ETIQUETA_PARENTESCO": ETIQUETA_PARENTESCO}

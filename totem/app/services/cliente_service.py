@@ -28,6 +28,24 @@ from app.services.validaciones import (
 
 GENEROS = ("MASCULINO", "FEMENINO", "OTRO")
 
+# Los ocho grupos reales, y nada mas. En la planilla de la que salieron
+# estos datos el mismo grupo llego escrito de once formas ('O+', '0+'
+# con cero, 'ORh +', 'O positivo'...), y asi no sirve para lo unico
+# para lo que se guarda: que alguien lo lea rapido en una emergencia.
+# Se acepta vacio porque hay familias que no lo saben, y un dato
+# desconocido tiene que poder quedar en blanco.
+TIPOS_SANGRE = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
+
+# Que es el representante del menor. Va en la ficha del menor, no en
+# la del representante: cada chico tiene uno solo.
+PARENTESCOS = ("MADRE", "PADRE", "HERMANO", "HERMANA", "TIA", "TIO",
+               "ABUELA", "ABUELO", "OTRO")
+ETIQUETA_PARENTESCO = {
+    "MADRE": "Madre", "PADRE": "Padre", "HERMANO": "Hermano",
+    "HERMANA": "Hermana", "TIA": "Tía", "TIO": "Tío",
+    "ABUELA": "Abuela", "ABUELO": "Abuelo", "OTRO": "Otro",
+}
+
 # Campos que se comparan para anotar qué cambió en una edición.
 CAMPOS_AUDITABLES = (
     "nombre",
@@ -42,6 +60,9 @@ CAMPOS_AUDITABLES = (
     "seguro_nombre",
     "seguro_numero",
     "id_representante",
+    "tipo_sangre",
+    "direccion",
+    "parentesco_representante",
 )
 
 
@@ -75,6 +96,10 @@ class ClienteService:
             "referencia": campo("referencia"),
             "seguro_nombre": campo("seguro_nombre"),
             "seguro_numero": campo("seguro_numero"),
+            "tipo_sangre": (campo("tipo_sangre") or "").upper() or None,
+            "direccion": campo("direccion") or None,
+            "parentesco_representante":
+                (campo("parentesco_representante") or "").upper() or None,
         }
 
         fecha = normalizado["fecha_nacimiento"]
@@ -145,6 +170,24 @@ class ClienteService:
         genero = datos.get("genero")
         if genero and genero not in GENEROS:
             errores["genero"] = "Selecciona una opción válida."
+
+        # La lista desplegable es comodidad de pantalla, no una garantia:
+        # cualquiera puede mandar otro valor. La base tiene su propia
+        # restriccion, pero un error crudo de PostgreSQL no le dice nada
+        # a quien esta en el mostrador.
+        sangre = datos.get("tipo_sangre")
+        if sangre and sangre not in TIPOS_SANGRE:
+            errores["tipo_sangre"] = (
+                f"'{sangre}' no es un grupo sanguíneo. Si no lo sabe, "
+                "déjelo en blanco.")
+
+        parentesco = datos.get("parentesco_representante")
+        if parentesco and parentesco not in PARENTESCOS:
+            errores["parentesco_representante"] = "Selecciona una opción válida."
+        if parentesco and not es_menor:
+            errores["parentesco_representante"] = (
+                "El parentesco es del menor con su representante; un "
+                "titular no lo lleva.")
 
         # A un titular se le pide forma de contacto; a un menor no, porque
         # se contacta a través de su representante.

@@ -17,6 +17,22 @@
   </div>
 {% endmacro %}
 
+{% macro lista(nombre, etiqueta, opciones, vacio='Seleccionar...', etiquetas=none, opcional=false) %}
+  <div class="campo">
+    <label for="{{ nombre }}">
+      {{ etiqueta }}{% if opcional %} <span class="opcional">(opcional)</span>{% endif %}
+    </label>
+    <select id="{{ nombre }}" name="{{ nombre }}"
+            class="{{ 'con-error' if errores.get(nombre) }}">
+      <option value="">{{ vacio }}</option>
+      {% for o in opciones %}
+        <option value="{{ o }}" {{ 'selected' if datos.get(nombre) == o }}>{{ etiquetas[o] if etiquetas else o }}</option>
+      {% endfor %}
+    </select>
+    {% if errores.get(nombre) %}<div class="error">{{ errores[nombre] }}</div>{% endif %}
+  </div>
+{% endmacro %}
+
 {% block contenido %}
 <div class="migas">
   <a href="{{ url_for('clientes.lista') }}" class="volver"><span aria-hidden="true">&#8592;</span> Clientes</a> /
@@ -52,15 +68,8 @@
       </div>
     {% endif %}
     {{ campo('telefono', 'Celular', tipo='tel', marcador='0912345678', opcional=true) }}
-    <div class="campo">
-      <label for="genero">Género <span class="opcional">(opcional)</span></label>
-      <select id="genero" name="genero">
-        <option value="">Seleccionar...</option>
-        {% for g in ['FEMENINO', 'MASCULINO', 'OTRO'] %}
-          <option value="{{ g }}" {{ 'selected' if datos.get('genero') == g }}>{{ g|capitalize }}</option>
-        {% endfor %}
-      </select>
-    </div>
+    {{ campo('direccion', 'Dirección', marcador='Calle, sector, referencia', opcional=true, ancho='ancho') }}
+    {{ lista('genero', 'Género', GENEROS, opcional=true) }}
   </div>
 
   <hr class="divisor">
@@ -71,6 +80,7 @@
     <div class="rejilla">
       {{ campo('contacto_emergencia', 'Celular del contacto', tipo='tel', marcador='0997654321') }}
       {{ campo('referencia', 'Referencia', marcador='') }}
+      {{ lista('tipo_sangre', 'Tipo de sangre', TIPOS_SANGRE, vacio='No lo sé', opcional=true) }}
     </div>
   </div>
 
@@ -169,6 +179,22 @@
       <div class="campo">
         <label>Cédula <span class="opcional">(opcional)</span></label>
         <input name="menor_cedula" type="text" placeholder="0912345678">
+      </div>
+      <div class="campo">
+        <label>Tipo de sangre <span class="opcional">(opcional)</span></label>
+        <select name="menor_tipo_sangre">
+          <option value="">No lo sé</option>
+          {% for s in TIPOS_SANGRE %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label>Usted es su...</label>
+        <select name="menor_parentesco_representante">
+          <option value="">Seleccionar...</option>
+          {% for p in PARENTESCOS %}
+            <option value="{{ p }}">{{ ETIQUETA_PARENTESCO[p] }}</option>
+          {% endfor %}
+        </select>
       </div>
     </div>
   </div>

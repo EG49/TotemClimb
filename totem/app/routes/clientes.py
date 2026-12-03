@@ -13,6 +13,7 @@ from flask import (
 )
 
 from app.security import login_requerido
+from app.repositories.cliente_repo import CAMPOS as CAMPOS_ESCRIBIBLES
 from app.services.cliente_service import ClienteService
 from app.services.correo_dominio import (
     dominio_de,
@@ -27,10 +28,18 @@ bp = Blueprint("clientes", __name__, url_prefix="/clientes")
 POR_PAGINA = 20
 
 
-CAMPOS_FORMULARIO = (
-    "nombre", "apellido", "cedula", "fecha_nacimiento", "correo", "telefono",
-    "genero", "contacto_emergencia", "referencia", "seguro_nombre", "seguro_numero",
-)
+# Los campos que el formulario precarga al editar.
+#
+# Se derivan de los que el repositorio sabe escribir, en vez de
+# escribirlos otra vez. Esta lista existia aparte y se quedo vieja al
+# agregar tipo de sangre y direccion: el formulario aparecia en blanco
+# cada vez que alguien editaba una ficha, sin un error, sin un aviso,
+# y al guardar borraba lo que no habia mostrado.
+#
+# El representante no se escoge en este formulario: se asigna al crear
+# un menor desde la ficha de su representante.
+CAMPOS_FORMULARIO = tuple(c for c in CAMPOS_ESCRIBIBLES
+                          if c != "id_representante")
 
 
 def _a_formulario(cliente) -> dict:
@@ -52,15 +61,22 @@ def _extraer_menores(formulario) -> list[dict]:
     apellidos = formulario.getlist("menor_apellido")
     fechas = formulario.getlist("menor_fecha_nacimiento")
     cedulas = formulario.getlist("menor_cedula")
+    sangres = formulario.getlist("menor_tipo_sangre")
+    parentescos = formulario.getlist("menor_parentesco_representante")
+
+    def en(lista, i):
+        return lista[i] if i < len(lista) else ""
 
     menores = []
     for i in range(len(nombres)):
         menores.append(
             {
                 "nombre": nombres[i],
-                "apellido": apellidos[i] if i < len(apellidos) else "",
-                "fecha_nacimiento": fechas[i] if i < len(fechas) else "",
-                "cedula": cedulas[i] if i < len(cedulas) else "",
+                "apellido": en(apellidos, i),
+                "fecha_nacimiento": en(fechas, i),
+                "cedula": en(cedulas, i),
+                "tipo_sangre": en(sangres, i),
+                "parentesco_representante": en(parentescos, i),
             }
         )
     return menores
