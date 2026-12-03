@@ -45,7 +45,7 @@
       <div class="seccion-nota">Productos y planes de membresía en una sola lista.</div>
 
       <div class="fila-agregar">
-        <select id="sel-item">
+        <select id="sel-item" onchange="ajustarCantidad()">
           <option value="">Seleccionar ítem...</option>
           {% if catalogo.productos %}
           <optgroup label="Productos">
@@ -73,6 +73,10 @@
         <input type="number" id="cantidad" value="1" min="1" max="99" title="Cantidad">
         <button type="button" class="btn-ghost" onclick="agregarItem()">Agregar</button>
       </div>
+      {# Un control que acepta un numero y lo descarta en silencio es
+         peor que no tenerlo: quien escribe 9 y ve 1 no sabe si fallo
+         el sistema o fallo el. Se desactiva y se dice por que. #}
+      <div class="aviso-bloqueo" id="aviso-cantidad" style="display:none"></div>
 
       <table class="tabla-items" id="tabla-items">
         <thead>
@@ -219,6 +223,26 @@
   // 8.475 tiene que dar 8.48 y no 8.47.
   const redondear = n => Math.round((n + Number.EPSILON) * 100) / 100;
 
+  function ajustarCantidad(){
+    const sel = document.getElementById('sel-item');
+    const caja = document.getElementById('cantidad');
+    const aviso = document.getElementById('aviso-cantidad');
+    const opcion = sel.selectedOptions[0];
+    const esPlan = sel.value && sel.value.split('|')[0] === 'plan';
+    if (esPlan) {
+      caja.value = 1;
+      caja.disabled = true;
+      aviso.textContent =
+        `"${opcion.dataset.nombre}" es un plan: se vende de a uno porque ` +
+        `otorga vigencia a una persona, no unidades. Para varias personas, ` +
+        `una venta por cada una.`;
+      aviso.style.display = 'block';
+    } else {
+      caja.disabled = false;
+      aviso.style.display = 'none';
+    }
+  }
+
   function agregarItem(){
     const sel = document.getElementById('sel-item');
     const opcion = sel.selectedOptions[0];
@@ -231,7 +255,16 @@
 
     const yaEsta = items.find(i => i.tipo === tipo && i.id_item == id);
     if (yaEsta) {
-      if (esPlan) return;           // no tiene sentido repetir un plan
+      if (esPlan) {                 // repetirlo no suma: se encadenaria
+        const aviso = document.getElementById('aviso-cantidad');
+        aviso.textContent =
+          `"${opcion.dataset.nombre}" ya está en la lista. Un plan no se ` +
+          `suma dos veces en la misma venta.`;
+        aviso.style.display = 'block';
+        sel.value = '';
+        document.getElementById('cantidad').disabled = false;
+        return;
+      }
       yaEsta.cantidad += cantidad;
     } else {
       items.push({
@@ -243,6 +276,7 @@
       });
     }
     sel.value = ''; document.getElementById('cantidad').value = 1;
+    ajustarCantidad();
     pintar();
   }
 
