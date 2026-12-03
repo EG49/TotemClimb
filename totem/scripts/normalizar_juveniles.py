@@ -132,19 +132,29 @@ def digito_verificador(cedula: str) -> bool:
 
 
 def normalizar_cedula(texto: str):
+    """Devuelve (cedula, estado, aviso).
+
+    El estado importa tanto como el numero. Una cedula vacia porque la
+    familia no la dio y una cedula vacia porque la que dieron estaba
+    mal se ven identicas en una columna, y no son lo mismo: la primera
+    se puede cargar, la segunda no, porque hay un dato equivocado
+    esperando a que alguien lo averigue.
+
+    El valor original nunca se descarta. Se corrige en la misma fila,
+    no leyendo una frase en otra hoja y volviendo a teclear.
+    """
     bruto = limpiar(texto)
     if not bruto:
-        return None, None
+        return None, "sin dato", None
     solo_digitos = re.sub(r"\D", "", bruto)
-    if solo_digitos != bruto:
-        aviso_formato = f"venia como '{bruto}'"
-    else:
-        aviso_formato = None
+    aviso_formato = f"venia como '{bruto}'" if solo_digitos != bruto else None
     if len(solo_digitos) != 10:
-        return None, f"la cedula tiene {len(solo_digitos)} digitos: '{bruto}'"
+        return (None, "CORREGIR",
+                f"la cedula tiene {len(solo_digitos)} digitos: '{bruto}'")
     if not digito_verificador(solo_digitos):
-        return None, f"la cedula no pasa el digito verificador: '{bruto}'"
-    return solo_digitos, aviso_formato
+        return (None, "CORREGIR",
+                f"la cedula no pasa el digito verificador: '{bruto}'")
+    return solo_digitos, "ok", aviso_formato
 
 
 def normalizar_telefono(texto: str):
@@ -198,7 +208,7 @@ def procesar(filas):
             nacimiento = nacimiento.date()
         edad = edad_a(nacimiento, hoy)
 
-        cedula, aviso = normalizar_cedula(cruda["cedula"])
+        cedula, estado_cedula, aviso = normalizar_cedula(cruda["cedula"])
         if aviso and cedula is None:
             avisar(aviso, "decision")
         elif aviso:
@@ -229,7 +239,13 @@ def procesar(filas):
 
         registro = {
             "fila": numero, "nombre": nombre, "apellido": apellido,
-            "cedula": cedula, "genero": limpiar(cruda["genero"]).upper() or None,
+            "cedula": cedula,
+            # Lo que escribio la familia, tal cual. Se conserva aunque
+            # no sirva: es el unico rastro de que ahi habia un dato, y
+            # sin el la correccion se hace de memoria.
+            "cedula_original": limpiar(cruda["cedula"]) or None,
+            "estado_cedula": estado_cedula,
+            "genero": limpiar(cruda["genero"]).upper() or None,
             "fecha_nacimiento": nacimiento, "edad": edad,
             "correo": correo, "telefono": telefono,
             "tipo_sangre": sangre,
@@ -298,13 +314,18 @@ def escribir(clientes, representantes, revisar, salida):
 
     h = libro.active
     h.title = "Clientes"
-    campos = ["fila", "nombre", "apellido", "cedula", "genero",
-              "fecha_nacimiento", "edad", "correo", "telefono", "tipo_sangre",
-              "direccion", "parentesco", "representante",
-              "contacto_emergencia"]
+    campos = ["fila", "nombre", "apellido", "cedula", "estado_cedula",
+              "cedula_original", "genero", "fecha_nacimiento", "edad",
+              "correo", "telefono", "tipo_sangre", "direccion", "parentesco",
+              "representante", "contacto_emergencia"]
     encabezar(h, campos)
+    columna_estado = campos.index("estado_cedula") + 1
     for r in clientes:
         h.append([r.get(c) for c in campos])
+        # Las filas que no se pueden cargar se ven de lejos. Un aviso
+        # que hay que ir a buscar a otra hoja no se lee.
+        if r["estado_cedula"] == "CORREGIR":
+            h.cell(row=h.max_row, column=columna_estado).fill = rojo
 
     h2 = libro.create_sheet("Representantes")
     encabezar(h2, ["nombre_completo", "correo", "telefono", "menores_a_cargo",
