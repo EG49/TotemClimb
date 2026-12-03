@@ -388,7 +388,8 @@ class CobroService:
                     creadas = []
                     for id_c in ids:
                         creadas.append(
-                            self._crear_membresia(plan, id_c, id_factura, cursor)
+                            self._crear_membresia(plan, id_c, id_factura,
+                                                  cursor, linea.cantidad)
                         )
                         clientes_tocados.add(id_c)
 
@@ -496,24 +497,36 @@ class CobroService:
 
         return id_factura, convertido
 
-    def _crear_membresia(self, plan, id_cliente: int, id_factura: int, cursor) -> int:
+    def _crear_membresia(self, plan, id_cliente: int, id_factura: int, cursor,
+                         cantidad: int = 1) -> int:
         """Crea la vigencia de un plan para un cliente.
 
         Si el cliente todavía tiene una membresía activa, la nueva empieza
         el día en que termina esa, para no quitarle los días pagados.
+
+        Comprar varios no crea varias membresías encadenadas una detrás de
+        otra, sino UNA sola con todas las entradas juntas. Siete pases del
+        día son siete entradas, no siete días corridos: el socio elige
+        cuándo usarlas y el torniquete las va descontando.
+
+        La ventana de vigencia también se multiplica. Mientras el
+        torniquete no descuente nada, esa ventana es lo único que
+        controla el acceso, así que estirarla más que lo comprado seria
+        regalar dias.
         """
         hoy = date.today()
         fin_actual = self.membresias.fin_vigencia_actual(id_cliente, cursor)
         inicio = fin_actual if (fin_actual and fin_actual >= hoy) else hoy
 
+        cantidad = max(1, int(cantidad))
         if plan.unidad_duracion == MES:
-            fin = sumar_meses(inicio, plan.duracion)
+            fin = sumar_meses(inicio, plan.duracion * cantidad)
         else:
-            fin = inicio + timedelta(days=plan.duracion)
+            fin = inicio + timedelta(days=plan.duracion * cantidad)
 
-        # Las entradas solo aplican a los pases.
         # Las entradas vienen del plan; si no las trae, no es un pase.
-        dias = plan.dias_incluidos
+        dias = (plan.dias_incluidos * cantidad
+                if plan.dias_incluidos else plan.dias_incluidos)
 
         return self.membresias.crear(
             {
