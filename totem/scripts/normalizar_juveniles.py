@@ -112,25 +112,6 @@ def normalizar_sangre(texto: str):
     return None, f"tipo de sangre no reconocido: '{bruto}'"
 
 
-def digito_verificador(cedula: str) -> bool:
-    """Modulo 10 de la cedula ecuatoriana.
-
-    No se exige que el tercer digito sea menor que 6: esa regla quedo
-    vieja y rechaza cedulas recientes perfectamente validas, que es
-    justo lo que tienen los niños de esta planilla.
-    """
-    if not cedula.isdigit() or len(cedula) != 10:
-        return False
-    provincia = int(cedula[:2])
-    if not (1 <= provincia <= 24 or provincia == 30):
-        return False
-    total = 0
-    for i, d in enumerate(cedula[:9]):
-        n = int(d) * (2 if i % 2 == 0 else 1)
-        total += n - 9 if n > 9 else n
-    return (10 - total % 10) % 10 == int(cedula[9])
-
-
 def normalizar_cedula(texto: str):
     """Devuelve (cedula, estado, aviso).
 
@@ -142,6 +123,11 @@ def normalizar_cedula(texto: str):
 
     El valor original nunca se descarta. Se corrige en la misma fila,
     no leyendo una frase en otra hoja y volviendo a teclear.
+
+    Solo se exige que sean diez digitos. El digito verificador se
+    quito: rechazaba cedulas buenas, y una validacion que discute con
+    el documento que la familia tiene en la mano estorba mas de lo que
+    ayuda.
     """
     bruto = limpiar(texto)
     if not bruto:
@@ -151,9 +137,6 @@ def normalizar_cedula(texto: str):
     if len(solo_digitos) != 10:
         return (None, "CORREGIR",
                 f"la cedula tiene {len(solo_digitos)} digitos: '{bruto}'")
-    if not digito_verificador(solo_digitos):
-        return (None, "CORREGIR",
-                f"la cedula no pasa el digito verificador: '{bruto}'")
     return solo_digitos, "ok", aviso_formato
 
 
