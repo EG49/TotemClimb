@@ -1,0 +1,61 @@
+{# Las membresías del cliente, y la corrección de la fecha de
+   inicio para el administrador.
+
+   La venta se registra cuando se cobra, pero la vigencia no siempre
+   empieza ese día: alguien llega con un plan de tres meses comprado
+   hace dos. Eso lo sabe la persona del mostrador, no el sistema.
+
+   Al mover la fecha se conserva lo que duraba, así que un plan de
+   tres meses sigue durando tres meses. #}
+{% if membresias %}
+<div class="card">
+  <h2 class="titulo-seccion">Membresías</h2>
+  <div class="meta" style="margin-bottom:10px">
+    De qué venta salió cada vigencia.
+  </div>
+  <div class="tabla-ancha">
+    <table class="tabla-items" style="display:table;">
+      <thead>
+        <tr><th>Plan</th><th>Desde</th><th>Hasta</th><th>Entradas</th>
+            <th>Estado</th><th>Factura</th>
+            {% if empleado and empleado.es_admin %}<th>Corregir inicio</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for m in membresias %}
+        <tr>
+          <td>{{ m.plan_nombre }}</td>
+          <td>{{ m.fecha_inicio.strftime('%d/%m/%Y') }}</td>
+          <td>{{ m.fecha_fin.strftime('%d/%m/%Y') }}</td>
+          <td>{{ m.dias_restantes if m.dias_totales else '—' }}{% if m.dias_totales %} de {{ m.dias_totales }}{% endif %}</td>
+          <td>
+            {% if m.vigente %}<span class="pill vigente">Vigente</span>
+            {% elif m.estado != 'ACTIVA' %}<span class="pill vencido">{{ m.estado|capitalize }}</span>
+            {% else %}<span class="pill vencido">Vencida</span>{% endif %}
+          </td>
+          <td class="meta">{{ m.numero_factura or '—' }}</td>
+          {% if empleado and empleado.es_admin %}
+          <td>
+            <form method="post" class="fila-inline"
+                  action="{{ url_for('clientes.cambiar_inicio_membresia',
+                                     id_cliente=cliente.id_cliente,
+                                     id_membresia=m.id_membresia) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="date" name="fecha_inicio"
+                     value="{{ m.fecha_inicio.isoformat() }}" required>
+              <button type="submit" class="btn-ghost small">Mover</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if empleado and empleado.es_admin %}
+  <div class="meta" style="margin-top:8px">
+    Al mover el inicio, el fin se corre lo mismo: la membresía conserva
+    lo que duraba.
+  </div>
+  {% endif %}
+</div>
+{% endif %}

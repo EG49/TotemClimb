@@ -164,6 +164,14 @@ alter-datos-juveniles.sql
     once formas y así no sirve para buscarlo en una urgencia.
     Acepta nulo: varias familias contestaron que no lo saben.
 
+alter-membresia-fecha.sql
+    Deja que la bitácora acepte la entidad MEMBRESIA y la acción
+    MEMBRESIA_FECHA_CAMBIADA, para que el administrador pueda
+    corregir desde cuándo vale una membresía y quede registrado.
+    No vuelve a escribir las listas: las saca de la restricción que
+    está puesta, porque una lista escrita a mano se queda corta y
+    deja al sistema rechazando acciones que hoy funcionan.
+
 verificar.sql
     No escribe nada. Lee la base y dictamina si está al día.
     Córralo siempre al terminar.

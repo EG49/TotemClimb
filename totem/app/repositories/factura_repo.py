@@ -160,6 +160,56 @@ class MembresiaRepositorio:
         fila = cursor.fetchone()
         return fila["fin"] if fila else None
 
+    def listar_por_cliente(self, id_cliente: int, cursor) -> list[dict]:
+        """Las membresías del cliente, de la más nueva a la más vieja.
+
+        Trae el nombre del plan y el número de factura para que la
+        ficha pueda mostrar de qué venta salió cada vigencia: sin eso,
+        corregir una fecha es corregir una fila sin saber cuál.
+        """
+        cursor.execute(
+            """
+            SELECT m.id_membresia, m.id_cliente, m.id_plan, m.id_factura,
+                   m.fecha_inicio, m.fecha_fin, m.dias_totales,
+                   m.dias_restantes, m.estado,
+                   p.nombre AS plan_nombre,
+                   f.numero_factura, f.fecha AS factura_fecha,
+                   (m.estado = 'ACTIVA' AND m.fecha_fin >= CURRENT_DATE)
+                       AS vigente
+              FROM membresias m
+              JOIN planes_membresia p ON p.id_plan = m.id_plan
+              LEFT JOIN facturas f ON f.id_factura = m.id_factura
+             WHERE m.id_cliente = %s
+             ORDER BY m.fecha_inicio DESC, m.id_membresia DESC
+            """,
+            (id_cliente,),
+        )
+        return cursor.fetchall()
+
+    def obtener(self, id_membresia: int, cursor) -> dict | None:
+        cursor.execute(
+            """
+            SELECT m.*, p.nombre AS plan_nombre
+              FROM membresias m
+              JOIN planes_membresia p ON p.id_plan = m.id_plan
+             WHERE m.id_membresia = %s
+            """,
+            (id_membresia,),
+        )
+        return cursor.fetchone()
+
+    def mover_vigencia(self, id_membresia: int, inicio: date, fin: date,
+                       cursor) -> None:
+        """Deja la membresía empezando y terminando en otras fechas."""
+        cursor.execute(
+            """
+            UPDATE membresias
+               SET fecha_inicio = %s, fecha_fin = %s
+             WHERE id_membresia = %s
+            """,
+            (inicio, fin, id_membresia),
+        )
+
     def crear(self, datos: dict, cursor) -> int:
         cursor.execute(
             """

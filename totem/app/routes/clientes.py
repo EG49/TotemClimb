@@ -12,9 +12,10 @@ from flask import (
     url_for,
 )
 
-from app.security import login_requerido
+from app.security import admin_requerido, login_requerido
 from app.repositories.cliente_repo import CAMPOS as CAMPOS_ESCRIBIBLES
 from app.services.cliente_service import ClienteService
+from app.services.membresia_service import MembresiaService
 from app.services.correo_dominio import (
     dominio_de,
     dominio_recibe_correo,
@@ -164,6 +165,7 @@ def editar(id_cliente):
                 cliente=cliente,
                 datos=request.form,
                 menores=servicio.menores_de(id_cliente),
+                membresias=MembresiaService().listar_de_cliente(id_cliente),
                 errores=e.errores,
             )
 
@@ -175,6 +177,7 @@ def editar(id_cliente):
         cliente=cliente,
         datos=_a_formulario(cliente),
         menores=servicio.menores_de(id_cliente),
+        membresias=MembresiaService().listar_de_cliente(id_cliente),
         errores={},
     )
 
@@ -198,6 +201,7 @@ def menor(id_cliente):
             flash("Revise los campos marcados.", "error")
             return render_template(
                 "clientes/menor.html", cliente=cliente, datos=request.form,
+                membresias=MembresiaService().listar_de_cliente(id_cliente),
                 errores=e.errores,
             )
 
@@ -205,7 +209,8 @@ def menor(id_cliente):
         return redirect(url_for("clientes.menor", id_cliente=id_cliente))
 
     return render_template(
-        "clientes/menor.html", cliente=cliente, datos=_a_formulario(cliente), errores={}
+        "clientes/menor.html", cliente=cliente, datos=_a_formulario(cliente),
+        membresias=MembresiaService().listar_de_cliente(id_cliente), errores={}
     )
 
 
@@ -245,3 +250,33 @@ def revisar_correo():
             "sugerencia": sugerencia,
         })
     return jsonify({"aviso": None, "tipo": None})
+
+
+@bp.post("/<int:id_cliente>/membresias/<int:id_membresia>/inicio")
+@admin_requerido
+def cambiar_inicio_membresia(id_cliente, id_membresia):
+    """Corrige a mano desde cuándo vale una membresía.
+
+    Solo administrador: mueve el acceso de una persona sin que medie
+    una venta, y eso no lo decide quien está en el mostrador.
+    """
+    servicio = MembresiaService()
+    try:
+        movida = servicio.cambiar_inicio(
+            id_membresia, request.form.get("fecha_inicio"),
+            g.empleado["id_empleado"])
+    except ErrorValidacion as e:
+        flash(list(e.errores.values())[0], "error")
+    else:
+        flash(
+            f"{movida['plan_nombre']}: ahora vale del "
+            f"{movida['fecha_inicio']:%d/%m/%Y} al "
+            f"{movida['fecha_fin']:%d/%m/%Y}.", "exito")
+    destino = ("clientes.menor" if servicio_es_menor(id_cliente)
+               else "clientes.editar")
+    return redirect(url_for(destino, id_cliente=id_cliente))
+
+
+def servicio_es_menor(id_cliente: int) -> bool:
+    cliente = ClienteService().obtener(id_cliente)
+    return bool(cliente and cliente.tiene_representante)
