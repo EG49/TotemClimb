@@ -19,31 +19,17 @@ class ErrorValidacion(Exception):
 
 
 def validar_cedula(cedula: str) -> bool:
-    """Valida una cédula ecuatoriana con su dígito verificador.
+    """Diez dígitos. Nada más.
 
-    Reglas: 10 dígitos; los dos primeros son el código de provincia
-    (01 a 24, o 30 para ecuatorianos registrados en el exterior); el
-    tercero es menor a 6 para personas naturales. El último dígito se
-    verifica con el algoritmo módulo 10.
+    Antes se comprobaba el dígito verificador módulo 10, el código de
+    provincia y la regla del tercer dígito. Se quitó: rechazaba
+    cédulas buenas y dejaba a gente real sin poder registrarse.
+
+    El mostrador necesita poder anotar lo que dice el documento que
+    tiene en la mano. Una validación que discute con el documento
+    estorba más de lo que ayuda.
     """
-    if not cedula or not cedula.isdigit() or len(cedula) != 10:
-        return False
-
-    provincia = int(cedula[:2])
-    if not (1 <= provincia <= 24 or provincia == 30):
-        return False
-
-    if int(cedula[2]) >= 6:
-        return False
-
-    coeficientes = [2, 1, 2, 1, 2, 1, 2, 1, 2]
-    suma = 0
-    for digito, coeficiente in zip(cedula[:9], coeficientes):
-        producto = int(digito) * coeficiente
-        suma += producto - 9 if producto > 9 else producto
-
-    verificador = (10 - (suma % 10)) % 10
-    return verificador == int(cedula[9])
+    return bool(cedula) and cedula.isdigit() and len(cedula) == 10
 
 
 def validar_correo(correo: str) -> bool:

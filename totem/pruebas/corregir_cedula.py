@@ -110,15 +110,18 @@ with app.app_context():
         rechaza("solo espacios",
                 lambda: servicio.corregir_identificacion(id_cliente, "   ", id_empleado),
                 "escriba")
+        # La unica regla es que sean diez digitos. El digito
+        # verificador y el codigo de provincia se quitaron porque
+        # rechazaban cedulas buenas.
         rechaza("menos de 10 digitos",
                 lambda: servicio.corregir_identificacion(id_cliente, "12345", id_empleado),
-                "no es válida")
-        rechaza("con digito verificador malo",
-                lambda: servicio.corregir_identificacion(id_cliente, "1234567890", id_empleado),
-                "no es válida")
-        rechaza("provincia inexistente",
-                lambda: servicio.corregir_identificacion(id_cliente, "9901585387", id_empleado),
-                "no es válida")
+                "10 dígitos")
+        rechaza("mas de 10 digitos",
+                lambda: servicio.corregir_identificacion(id_cliente, "09622490750", id_empleado),
+                "10 dígitos")
+        rechaza("con letras",
+                lambda: servicio.corregir_identificacion(id_cliente, "09A2249075", id_empleado),
+                "10 dígitos")
 
         revisar("y la ficha quedo intacta tras los rechazos",
                 ficha() == antes, "algo cambio con una cedula invalida")

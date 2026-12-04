@@ -137,10 +137,7 @@ class ClienteService:
         cedula = datos.get("cedula")
         if cedula:
             if not validar_cedula(cedula):
-                errores["cedula"] = (
-                    "La cédula no es válida. Revise que tenga 10 dígitos "
-                    "y esté bien escrita."
-                )
+                errores["cedula"] = "La cédula debe tener 10 dígitos."
             elif self.repositorio.cedula_ocupada(cedula, excluir_id):
                 errores["cedula"] = "Ya existe un cliente con esa cédula."
 
@@ -268,8 +265,7 @@ class ClienteService:
             )
         if not validar_cedula(cedula):
             raise ErrorValidacion({
-                "cedula": "La cédula no es válida. Revise que tenga 10 "
-                          "dígitos y esté bien escrita.",
+                "cedula": "La cédula debe tener 10 dígitos.",
             })
         if self.repositorio.cedula_ocupada(cedula, id_cliente):
             raise ErrorValidacion(
