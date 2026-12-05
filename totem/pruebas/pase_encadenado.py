@@ -45,8 +45,14 @@ def preparar(cursor):
     cursor.execute("SELECT id_factura FROM facturas ORDER BY id_factura LIMIT 1")
     id_factura = cursor.fetchone()["id_factura"]
     cursor.execute(
+        # Sin el filtro de pareja y sin orden, esto tomaba "un plan de
+        # un dia cualquiera" y a veces caia en la promo del jueves, que
+        # exige una segunda persona: la prueba fallaba por el pedido de
+        # la pareja y no por lo que venia a comprobar. La promo tiene
+        # su propia prueba en pruebas/promo_jueves.py.
         "SELECT id_plan FROM planes_membresia "
-        " WHERE unidad_duracion = 'DIA' AND duracion = 1 AND activo LIMIT 1")
+        " WHERE unidad_duracion = 'DIA' AND duracion = 1 AND activo "
+        "   AND NOT permite_pareja ORDER BY id_plan LIMIT 1")
     fila = cursor.fetchone()
     if fila is None:
         print("no hay ningun plan de un solo dia activo; nada que probar")

@@ -103,7 +103,7 @@
          necesita su propia ficha, para el deslinde y para que el
          torniquete sepa a quién dejar pasar. #}
       <div id="bloque-acompaniantes" class="bloque-pareja" style="display:none">
-        <div class="seccion" style="font-size:15px;">¿Para quién son los pases?</div>
+        <div class="seccion" style="font-size:15px;">¿Para quién son?</div>
         <div class="seccion-nota" id="nota-acompaniantes"></div>
         {% if errores.get('acompaniantes') %}
           <div class="error">{{ errores['acompaniantes'] }}</div>
@@ -116,13 +116,13 @@
         </div>
         <div class="fila-inline" style="margin-top:8px; gap:8px; flex-wrap:wrap">
           <input type="text" id="acomp-nombre" placeholder="Nombre"
-                 style="max-width:150px">
+                 class="campo-suelto" style="max-width:140px">
           <input type="text" id="acomp-apellido" placeholder="Apellido"
-                 style="max-width:150px">
+                 class="campo-suelto" style="max-width:140px">
           <input type="text" id="acomp-cedula" placeholder="Cédula (opcional)"
-                 style="max-width:150px">
+                 class="campo-suelto" style="max-width:150px">
           <input type="email" id="acomp-correo" placeholder="Correo (opcional)"
-                 style="max-width:180px">
+                 class="campo-suelto" style="max-width:170px">
           <button type="button" class="btn-ghost small"
                   onclick="agregarAcompNuevo()">Agregar sin registrar</button>
         </div>
@@ -301,13 +301,13 @@
     );
 
     // Para quién son los pases
-    const conPases = items.find(i => i.pase && i.cantidad > 1);
+    const conPases = items.find(i => i.tipo === 'plan' && i.cantidad > 1);
     const bloqueAcomp = document.getElementById('bloque-acompaniantes');
     bloqueAcomp.style.display = conPases ? 'block' : 'none';
     if (conPases) {
       const faltan = conPases.cantidad - acompaniantes.length - 1;
       document.getElementById('nota-acompaniantes').textContent =
-        `${conPases.cantidad} pases: uno es de quien paga. ` +
+        `${conPases.cantidad} x ${conPases.nombre}: uno es de quien paga. ` +
         (faltan > 0
           ? `Falta decir para quién ${faltan === 1 ? 'es el otro' : 'son los otros ' + faltan}.`
           : 'Ya están todos anotados.');
@@ -422,13 +422,27 @@
   }
 
   function cabenMas(){
-    const linea = items.find(i => i.pase && i.cantidad > 1);
+    const linea = items.find(i => i.tipo === 'plan' && i.cantidad > 1);
     if (!linea) return false;
     // Uno de los pases es de quien paga; el resto se reparte.
     return acompaniantes.length < linea.cantidad - 1;
   }
 
   function agregarAcomp(persona){
+    // Quien paga ya recibe su pase. Anotarse a si mismo le quitaria
+    // uno a un amigo y dejaria dos vigencias suyas el mismo dia, que
+    // no significan nada: nadie entra dos veces en un dia.
+    const comprador = document.getElementById('id_cliente').value;
+    if (persona.id_cliente && comprador &&
+        String(persona.id_cliente) === String(comprador)) {
+      alert('Quien paga ya tiene su pase. Elija a otra persona.');
+      return;
+    }
+    if (persona.id_cliente &&
+        acompaniantes.some(a => String(a.id_cliente) === String(persona.id_cliente))) {
+      alert('Esa persona ya está en la lista.');
+      return;
+    }
     if (!cabenMas()) {
       alert('No quedan pases por repartir. Agregue más pases primero.');
       return;

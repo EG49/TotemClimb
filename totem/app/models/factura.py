@@ -35,9 +35,12 @@ class LineaCobro:
     permite_pareja: bool = False
     # El día al que está atado el plan, si lo está. 0 lunes ... 6 domingo.
     dia_semana: int | None = None
-    # Un plan que dura un solo día. Importa porque dos de estos no se
-    # suman como dos entradas sueltas: se encadenan uno detrás del otro.
+    # Un plan que dura un solo día.
     es_pase_de_un_dia: bool = False
+    # Si el plan trae entradas contadas. Importa porque las unidades
+    # que nadie reclama se guardan como entradas sueltas a nombre de
+    # quien pagó, y en un plan sin entradas no hay dónde guardarlas.
+    tiene_entradas: bool = False
 
     @property
     def subtotal(self) -> Decimal:
