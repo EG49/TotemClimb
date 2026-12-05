@@ -103,7 +103,7 @@ def crear_app(config_clase=Config) -> Flask:
         facturas,
         gastos,
         main,
-        membresias,
+        vigencias,
         posibles,
     )
 
@@ -123,7 +123,7 @@ def crear_app(config_clase=Config) -> Flask:
     app.register_blueprint(contabilidad.bp)
     app.register_blueprint(gastos.bp)
     app.register_blueprint(calendario.bp)
-    app.register_blueprint(membresias.bp)
+    app.register_blueprint(vigencias.bp)
     app.register_blueprint(empleados.bp)
     app.register_blueprint(posibles.bp)
 

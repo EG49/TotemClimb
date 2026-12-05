@@ -1,4 +1,4 @@
-"""La ventana de membresias abre, y solo para el administrador.
+"""La ventana de vigencias abre, y solo para el administrador.
 
 Por que esta prueba existe
 --------------------------
@@ -16,7 +16,7 @@ Tambien abre la pantalla de verdad en vez de llamar a la consulta:
 la plantilla puede romperse sola —un campo que no existe, una fecha
 sin formato— y la consulta seguiria estando bien.
 
-Uso:  python -m pruebas.pantalla_membresias
+Uso:  python -m pruebas.pantalla_vigencias
 """
 import re
 import sys
@@ -69,8 +69,8 @@ def main():
         from flask import url_for
         destino_panel = url_for("main.panel")
 
-    rutas = ["/membresias/", "/membresias/?estado=historicas",
-             "/membresias/?estado=vencidas", "/membresias/?estado=todas"]
+    rutas = ["/vigencias/", "/vigencias/?estado=historicas",
+             "/vigencias/?estado=vencidas", "/vigencias/?estado=todas"]
 
     with app.test_client() as cliente:
         sesion(cliente, id_empleado, ROL_ADMIN)
@@ -87,9 +87,9 @@ def main():
 
     with app.test_client() as cliente:
         sesion(cliente, id_empleado, ROL_MOSTRADOR)
-        r = cliente.get("/membresias/")
+        r = cliente.get("/vigencias/")
         if r.status_code == 200:
-            fallas.append("el mostrador entro a la ventana de membresias")
+            fallas.append("el mostrador entro a la ventana de vigencias")
         else:
             print(f"mostrador: no entra ({r.status_code})")
 
@@ -105,8 +105,8 @@ def main():
                           "permisos no se ejercio")
         else:
             for ruta, datos in [
-                ("/membresias/historica", {"id_cliente": "1"}),
-                ("/membresias/1/inicio", {"fecha_inicio": "2026-01-01"}),
+                ("/vigencias/historica", {"id_cliente": "1"}),
+                ("/vigencias/1/inicio", {"fecha_inicio": "2026-01-01"}),
             ]:
                 datos["csrf_token"] = token
                 r = cliente.post(ruta, data=datos)
@@ -130,9 +130,9 @@ def main():
                     print(f"mostrador: rechazado en {ruta} y devuelto al panel")
 
     with app.test_client() as cliente:
-        r = cliente.get("/membresias/")
+        r = cliente.get("/vigencias/")
         if r.status_code == 200:
-            fallas.append("sin sesion se entro a la ventana de membresias")
+            fallas.append("sin sesion se entro a la ventana de vigencias")
         else:
             print(f"sin sesion: no entra ({r.status_code})")
 
