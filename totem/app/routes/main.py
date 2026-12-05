@@ -141,7 +141,7 @@ def _armar_avisos(repositorio: PanelRepositorio) -> tuple[list[dict], dict]:
             {
                 "tipo": "vigente",
                 "clase": "vigente",
-                "etiqueta": "Al día",
+                "etiqueta": "Activa",
                 "cliente": v["cliente_nombre"],
                 "subtitulo": f"{v['plan_nombre']}{entradas}",
                 "detalle": f"{detalle} ({v['fecha_fin'].strftime('%d/%m/%Y')})",
