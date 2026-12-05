@@ -6,8 +6,14 @@
 <div class="encabezado">
   <div>
     <div class="page-title">Vigencias</div>
+    {# Vigencias Y personas. No son lo mismo: quien tiene la
+       mensualidad y un paquete de pases aparece dos veces, con razón.
+       El panel cuenta personas; esta pantalla cuenta vigencias. Dos
+       números parecidos con nombres parecidos terminan en una
+       decisión equivocada, así que acá se dicen los dos. #}
     <div class="page-sub">
-      {{ membresias|length }} vigencia{{ 's' if membresias|length != 1 }} ·
+      {{ membresias|length }} vigencia{{ 's' if membresias|length != 1 }}
+      de {{ personas }} persona{{ 's' if personas != 1 }} ·
       solo administrador
     </div>
   </div>
@@ -135,6 +141,15 @@
   </div>
   <button class="btn-ghost" type="submit">Filtrar</button>
 </form>
+
+{% if cortada %}
+  {# Una lista cortada en silencio se lee como si estuviera completa. #}
+  <div class="flash aviso">
+    La lista llegó al tope de {{ por_pantalla }} y hay más que no se
+    están mostrando. Busque por nombre o cédula para encontrar a
+    alguien en particular.
+  </div>
+{% endif %}
 
 <div class="card tabla-ancha">
   <table>
