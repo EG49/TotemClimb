@@ -103,7 +103,7 @@
          necesita su propia ficha, para el deslinde y para que el
          torniquete sepa a quién dejar pasar. #}
       <div id="bloque-acompaniantes" class="bloque-pareja" style="display:none">
-        <div class="seccion" style="font-size:15px;">¿Para quién son los pases?</div>
+        <div class="seccion" style="font-size:15px;">¿Para quién son?</div>
         <div class="seccion-nota" id="nota-acompaniantes"></div>
         {% if errores.get('acompaniantes') %}
           <div class="error">{{ errores['acompaniantes'] }}</div>
@@ -301,13 +301,13 @@
     );
 
     // Para quién son los pases
-    const conPases = items.find(i => i.pase && i.cantidad > 1);
+    const conPases = items.find(i => i.tipo === 'plan' && i.cantidad > 1);
     const bloqueAcomp = document.getElementById('bloque-acompaniantes');
     bloqueAcomp.style.display = conPases ? 'block' : 'none';
     if (conPases) {
       const faltan = conPases.cantidad - acompaniantes.length - 1;
       document.getElementById('nota-acompaniantes').textContent =
-        `${conPases.cantidad} pases: uno es de quien paga. ` +
+        `${conPases.cantidad} x ${conPases.nombre}: uno es de quien paga. ` +
         (faltan > 0
           ? `Falta decir para quién ${faltan === 1 ? 'es el otro' : 'son los otros ' + faltan}.`
           : 'Ya están todos anotados.');
@@ -422,7 +422,7 @@
   }
 
   function cabenMas(){
-    const linea = items.find(i => i.pase && i.cantidad > 1);
+    const linea = items.find(i => i.tipo === 'plan' && i.cantidad > 1);
     if (!linea) return false;
     // Uno de los pases es de quien paga; el resto se reparte.
     return acompaniantes.length < linea.cantidad - 1;

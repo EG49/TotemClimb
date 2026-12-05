@@ -174,6 +174,7 @@ class CobroService:
                         dia_semana=plan.dia_semana,
                         es_pase_de_un_dia=(plan.unidad_duracion == DIA
                                            and plan.duracion == 1),
+                        tiene_entradas=bool(plan.dias_incluidos),
                     )
                 )
             else:
@@ -252,22 +253,38 @@ class CobroService:
         # ya dentro de la transacción del cobro: si el cobro falla, no
         # pueden quedar clientes sueltos de una venta que no ocurrió.
         acompaniantes = self._leer_acompaniantes(formulario)
-        linea_pase = next((l for l in lineas if l.es_pase_de_un_dia), None)
+        linea_varios = next(
+            (l for l in lineas if l.es_plan and l.cantidad > 1), None)
         if acompaniantes:
-            if linea_pase is None:
+            if linea_varios is None:
                 errores["acompaniantes"] = (
-                    "Hay acompañantes anotados pero ningún pase en la venta.")
-            elif len(acompaniantes) > linea_pase.cantidad:
+                    "Hay personas anotadas pero la venta tiene un solo plan.")
+            elif len(acompaniantes) >= linea_varios.cantidad:
                 errores["acompaniantes"] = (
-                    f"Anotó {len(acompaniantes)} personas y compró "
-                    f"{linea_pase.cantidad} pase(s). Agregue pases o quite "
-                    "personas.")
+                    f"Anotó {len(acompaniantes)} personas además de quien "
+                    f"paga, y compró {linea_varios.cantidad}. Agregue más o "
+                    "quite personas.")
             for a in acompaniantes:
                 if a.get("id_cliente") and cliente is not None \
                         and a["id_cliente"] == cliente.id_cliente:
                     errores["acompaniantes"] = (
                         "Quien paga ya recibe su pase: no hace falta "
                         "anotarlo también como acompañante.")
+
+        # Un plan sin entradas no se puede guardar a medias.
+        #
+        # Con los pases, lo que nadie reclama queda como entradas
+        # sueltas a nombre de quien pagó, y alguien las puede usar. Una
+        # mensualidad no tiene entradas: si compra tres y nombra a una
+        # persona, las otras dos no caben en ningún lado. Mejor pedirlo
+        # antes de cobrar que perderlas despues.
+        if linea_varios is not None and not linea_varios.tiene_entradas:
+            sin_dueño = linea_varios.cantidad - len(acompaniantes) - 1
+            if sin_dueño > 0:
+                errores["acompaniantes"] = (
+                    f"Compró {linea_varios.cantidad} '{linea_varios.nombre}'. "
+                    f"Uno es de quien paga; diga para quién "
+                    f"{'es el otro' if sin_dueño == 1 else f'son los otros {sin_dueño}'}.")
 
         # Pareja: solo si hay un plan que la permita
         linea_pareja = next((l for l in lineas if l.permite_pareja), None)
@@ -430,8 +447,7 @@ class CobroService:
                     #
                     # Las entradas que no se reparten se quedan con
                     # quien pagó.
-                    repartidos = (ids_acompaniantes
-                                  if linea.es_pase_de_un_dia else [])
+                    repartidos = ids_acompaniantes if linea.cantidad > 1 else []
                     para_el_comprador = linea.cantidad - len(repartidos)
 
                     creadas = []
@@ -712,20 +728,20 @@ class CobroService:
         inicio = fin_actual if (fin_actual and fin_actual >= hoy) else hoy
 
         cantidad = max(1, int(cantidad))
-        # Cuántos días vale, según lo que se vendió.
+        # La cantidad son PERSONAS, nunca duración.
         #
-        # En un pase del día la cantidad son PERSONAS, no días: cinco
-        # pases son cinco personas entrando hoy, no una persona con
-        # cinco días seguidos. Por eso la cantidad no estira la
-        # vigencia; se reparte en entradas.
+        # Cinco pases son cinco personas entrando hoy, y dos paquetes
+        # de cinco son dos personas con cinco entradas cada una. La
+        # duración la decide el plan y solo el plan.
         #
-        # En los demás planes sí: tres mensualidades son tres meses, y
-        # dos paquetes de treinta días son sesenta.
-        es_pase_de_un_dia = (plan.unidad_duracion != MES and plan.duracion == 1)
-        veces = 1 if es_pase_de_un_dia else cantidad
-
+        # Esto no es una convención arbitraria: el catálogo ya tiene un
+        # producto por cada duración. "Senior 3 meses" cuesta $145 y la
+        # mensualidad $65, así que cobrar tres mensualidades como tres
+        # meses le cobraría $195 al cliente por lo que el gimnasio
+        # vende a $145. La cantidad como duración compite con el propio
+        # catálogo y cobra de más.
         if plan.unidad_duracion == MES:
-            fin = sumar_meses(inicio, plan.duracion * veces)
+            fin = sumar_meses(inicio, plan.duracion)
         else:
             # El último día es el día que se compró, no el siguiente.
             #
@@ -734,7 +750,7 @@ class CobroService:
             # el que se compró y el de mañana. Quien pagaba diez dólares
             # a las cinco de la tarde podía volver al otro día a las
             # diez de la mañana sin pagar.
-            fin = inicio + timedelta(days=plan.duracion * veces - 1)
+            fin = inicio + timedelta(days=plan.duracion - 1)
 
         # Las entradas vienen del plan; si no las trae, no es un pase.
         dias = (plan.dias_incluidos * cantidad

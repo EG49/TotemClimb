@@ -186,7 +186,26 @@ def main():
             else:
                 fallas.append(f"fallo por otra cosa: {list(e.errores)}")
 
-        # 6. La constancia sale a cada acompañante con correo, y en
+        # 6. Un plan SIN entradas comprado de a varios exige nombrar a
+        #    todos: no hay donde guardar lo que nadie reclama.
+        with obtener_cursor() as cursor:
+            cursor.execute(
+                "SELECT id_plan, nombre FROM planes_membresia "
+                " WHERE dias_incluidos IS NULL AND activo "
+                "   AND NOT permite_pareja LIMIT 1")
+            mensual = cursor.fetchone()
+        if mensual is not None:
+            try:
+                cobrar(servicio, id_cliente, mensual["id_plan"], 3, [])
+                fallas.append(f"dejo vender 3 '{mensual['nombre']}' sin decir "
+                              "para quien son los otros dos")
+            except ErrorValidacion as e:
+                if "acompaniantes" in e.errores:
+                    print(f"   3 x '{mensual['nombre']}' sin nombrar: avisa")
+                else:
+                    fallas.append(f"fallo por otra cosa: {list(e.errores)}")
+
+        # 7. La constancia sale a cada acompañante con correo, y en
         #    mensajes separados: nunca todos en "Para".
         enviados = _revisar_correos(marca)
         print(f"   correos de constancia: {len(enviados)}")
