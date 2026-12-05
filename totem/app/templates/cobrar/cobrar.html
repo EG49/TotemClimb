@@ -116,13 +116,13 @@
         </div>
         <div class="fila-inline" style="margin-top:8px; gap:8px; flex-wrap:wrap">
           <input type="text" id="acomp-nombre" placeholder="Nombre"
-                 style="max-width:150px">
+                 class="campo-suelto" style="max-width:140px">
           <input type="text" id="acomp-apellido" placeholder="Apellido"
-                 style="max-width:150px">
+                 class="campo-suelto" style="max-width:140px">
           <input type="text" id="acomp-cedula" placeholder="Cédula (opcional)"
-                 style="max-width:150px">
+                 class="campo-suelto" style="max-width:150px">
           <input type="email" id="acomp-correo" placeholder="Correo (opcional)"
-                 style="max-width:180px">
+                 class="campo-suelto" style="max-width:170px">
           <button type="button" class="btn-ghost small"
                   onclick="agregarAcompNuevo()">Agregar sin registrar</button>
         </div>
@@ -429,6 +429,20 @@
   }
 
   function agregarAcomp(persona){
+    // Quien paga ya recibe su pase. Anotarse a si mismo le quitaria
+    // uno a un amigo y dejaria dos vigencias suyas el mismo dia, que
+    // no significan nada: nadie entra dos veces en un dia.
+    const comprador = document.getElementById('id_cliente').value;
+    if (persona.id_cliente && comprador &&
+        String(persona.id_cliente) === String(comprador)) {
+      alert('Quien paga ya tiene su pase. Elija a otra persona.');
+      return;
+    }
+    if (persona.id_cliente &&
+        acompaniantes.some(a => String(a.id_cliente) === String(persona.id_cliente))) {
+      alert('Esa persona ya está en la lista.');
+      return;
+    }
     if (!cabenMas()) {
       alert('No quedan pases por repartir. Agregue más pases primero.');
       return;

@@ -1,5 +1,9 @@
 """Comprueba que comprar varios planes de una vez sume entradas.
 
+Siete pases del dia son siete PERSONAS entrando hoy, no una persona
+con siete dias seguidos. Los paquetes y las mensualidades si multiplican
+la vigencia: dos paquetes de treinta dias son sesenta.
+
 Por que esta prueba existe
 --------------------------
 Siete pases del dia tienen que quedar como UNA membresia con siete
@@ -79,13 +83,14 @@ def main():
                               f"deberian ser {esperadas}")
             if m["dias_restantes"] != m["dias_totales"]:
                 fallas.append("las entradas restantes no arrancan completas")
-            # Dias inclusivos: un pase de un dia vale el dia que se
-            # compro, asi que inicio y fin son el mismo dia y eso es
-            # UN dia, no cero.
+            # En un pase del dia la cantidad son PERSONAS, no dias:
+            # siete pases son siete personas entrando hoy, no una
+            # persona con siete dias seguidos. La vigencia no se
+            # estira; lo que crece son las entradas.
             dias = (m["fecha_fin"] - m["fecha_inicio"]).days + 1
-            if dias != pase.duracion * 7:
-                fallas.append(f"la vigencia dura {dias} dias y deberia durar "
-                              f"{pase.duracion * 7}")
+            if dias != 1:
+                fallas.append(f"siete pases dieron {dias} dias de vigencia: "
+                              "la cantidad no debe estirar el pase del dia")
 
             # Comprar uno solo no debe cambiar de comportamiento.
             uno = una_venta(cursor, pase, id_cliente, id_factura, 1)
