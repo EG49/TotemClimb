@@ -175,7 +175,18 @@ def main():
             else:
                 fallas.append(f"fallo por otra cosa: {list(e.errores)}")
 
-        # 5. La constancia sale a cada acompañante con correo, y en
+        # 5. El comprador no puede ser su propio acompañante.
+        try:
+            cobrar(servicio, id_cliente, id_plan, 2,
+                   [{"id_cliente": id_cliente}])
+            fallas.append("dejo al comprador anotarse como acompañante")
+        except ErrorValidacion as e:
+            if "acompaniantes" in e.errores:
+                print("   el comprador no puede anotarse a si mismo")
+            else:
+                fallas.append(f"fallo por otra cosa: {list(e.errores)}")
+
+        # 6. La constancia sale a cada acompañante con correo, y en
         #    mensajes separados: nunca todos en "Para".
         enviados = _revisar_correos(marca)
         print(f"   correos de constancia: {len(enviados)}")

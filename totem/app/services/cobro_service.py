@@ -712,8 +712,20 @@ class CobroService:
         inicio = fin_actual if (fin_actual and fin_actual >= hoy) else hoy
 
         cantidad = max(1, int(cantidad))
+        # Cuántos días vale, según lo que se vendió.
+        #
+        # En un pase del día la cantidad son PERSONAS, no días: cinco
+        # pases son cinco personas entrando hoy, no una persona con
+        # cinco días seguidos. Por eso la cantidad no estira la
+        # vigencia; se reparte en entradas.
+        #
+        # En los demás planes sí: tres mensualidades son tres meses, y
+        # dos paquetes de treinta días son sesenta.
+        es_pase_de_un_dia = (plan.unidad_duracion != MES and plan.duracion == 1)
+        veces = 1 if es_pase_de_un_dia else cantidad
+
         if plan.unidad_duracion == MES:
-            fin = sumar_meses(inicio, plan.duracion * cantidad)
+            fin = sumar_meses(inicio, plan.duracion * veces)
         else:
             # El último día es el día que se compró, no el siguiente.
             #
@@ -722,10 +734,7 @@ class CobroService:
             # el que se compró y el de mañana. Quien pagaba diez dólares
             # a las cinco de la tarde podía volver al otro día a las
             # diez de la mañana sin pagar.
-            #
-            # Restando uno, un pase de un día vale ese día, y un paquete
-            # de treinta vale treinta días, no treinta y uno.
-            fin = inicio + timedelta(days=plan.duracion * cantidad - 1)
+            fin = inicio + timedelta(days=plan.duracion * veces - 1)
 
         # Las entradas vienen del plan; si no las trae, no es un pase.
         dias = (plan.dias_incluidos * cantidad

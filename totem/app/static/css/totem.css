@@ -334,6 +334,14 @@ a.btn-primary{ text-decoration:none; }
   font-family:inherit; font-size:13.5px; color:var(--ink); background:#fff;
 }
 .campo input.con-error{ border-color:var(--error); background:rgba(179,38,30,0.03); }
+
+/* Un campo suelto, fuera de .campo, que igual tiene que verse como
+   los demas. Sin esto el navegador los pinta con su estilo propio y
+   quedan junto a los campos del sistema desentonando. */
+.campo-suelto{
+  border:1px solid var(--gray-light); border-radius:8px; padding:11px 13px;
+  font-family:inherit; font-size:13.5px; color:var(--ink); background:#fff;
+}
 .campo .error{ color:var(--error); font-size:12px; margin-top:5px; }
 
 /* Aviso bajo un campo: lo que el servidor contesta al revisar el correo
