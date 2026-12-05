@@ -67,6 +67,12 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/><path d="M7 7l-4 5 4 5"/><path d="M21 5v14"/></svg>
         Gastos
       </a>
+      {# Mover vigencias y registrar lo cobrado antes del sistema no es
+         una venta: no lo decide quien está en el mostrador. #}
+      <a class="nav-item {% block nav_membresias %}{% endblock %}" href="{{ url_for('membresias.lista') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+        Membresías
+      </a>
       <a class="nav-item {% block nav_bitacora %}{% endblock %}" href="{{ url_for('main.bitacora') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
         Bitácora

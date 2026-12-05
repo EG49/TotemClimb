@@ -54,12 +54,29 @@ class PanelRepositorio:
             cursor.execute(
                 f"""
                 SELECT
-                  (SELECT count(DISTINCT id_cliente) FROM membresias
-                    WHERE estado = 'ACTIVA' AND fecha_fin >= CURRENT_DATE)
+                  -- El recuadro grande y la pestaña de avisos se
+                  -- llaman igual: "Membresías activas". Tienen que
+                  -- contar igual. El recuadro contaba toda vigencia
+                  -- viva, pases incluidos, así que el mismo nombre
+                  -- mostraba dos números distintos en la misma
+                  -- pantalla. Dos números con un nombre no se
+                  -- descubren: se decide con el que se miró primero.
+                  (SELECT count(DISTINCT m.id_cliente) FROM membresias m
+                     JOIN planes_membresia p ON p.id_plan = m.id_plan
+                    WHERE m.estado = 'ACTIVA' AND m.fecha_fin >= CURRENT_DATE
+                      AND {_dura_lo_de_una_membresia("p")})
                     AS membresias_activas,
-                  (SELECT count(DISTINCT id_cliente) FROM membresias
-                    WHERE estado = 'ACTIVA'
-                      AND fecha_fin BETWEEN CURRENT_DATE AND CURRENT_DATE + %s)
+                  -- Igual acá con "Vencen esta semana" y la pestaña
+                  -- "Por vencer", que se queda en MES: un pase del día
+                  -- vence dentro de la semana por definición, así que
+                  -- sin filtrar este número subía con cada pase
+                  -- vendido y parecía una ola de bajas.
+                  (SELECT count(DISTINCT m.id_cliente) FROM membresias m
+                     JOIN planes_membresia p ON p.id_plan = m.id_plan
+                    WHERE m.estado = 'ACTIVA'
+                      AND p.unidad_duracion = 'MES'
+                      AND m.fecha_fin BETWEEN CURRENT_DATE
+                                          AND CURRENT_DATE + %s)
                     AS vencen_pronto,
                   -- Lo que entró HOY a la caja, con el mismo criterio
                   -- que Contabilidad: las ventas cobradas en el

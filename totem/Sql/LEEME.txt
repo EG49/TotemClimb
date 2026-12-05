@@ -53,6 +53,9 @@ Y después los alter, en este orden exacto:
     psql -U postgres -d totem -f alter-identificacion-factura.sql
     psql -U postgres -d totem -f alter-contifico.sql
     psql -U postgres -d totem -f alter-plan-dia-semana.sql
+    psql -U postgres -d totem -f alter-datos-juveniles.sql
+    psql -U postgres -d totem -f alter-membresia-fecha.sql
+    psql -U postgres -d totem -f alter-membresias-historicas.sql
 
     psql -U postgres -d totem -f verificar.sql
 
@@ -108,6 +111,10 @@ idempotentes: repetir uno que ya corrió no rompe nada.
     psql -U postgres -d totem -f alter-envios-correo.sql
     psql -U postgres -d totem -f alter-identificacion-factura.sql
     psql -U postgres -d totem -f alter-contifico.sql
+    psql -U postgres -d totem -f alter-plan-dia-semana.sql
+    psql -U postgres -d totem -f alter-datos-juveniles.sql
+    psql -U postgres -d totem -f alter-membresia-fecha.sql
+    psql -U postgres -d totem -f alter-membresias-historicas.sql
     psql -U postgres -d totem -f verificar.sql
 
 EL ORDEN IMPORTA. Cada uno asume lo que hizo el anterior.
@@ -171,6 +178,24 @@ alter-membresia-fecha.sql
     No vuelve a escribir las listas: las saca de la restricción que
     está puesta, porque una lista escrita a mano se queda corta y
     deja al sistema rechazando acciones que hoy funcionan.
+
+alter-membresias-historicas.sql
+    Vigencias que se cobraron antes de que existiera el sistema.
+    Marca es_carga_historica y nota_historica en facturas, más una
+    secuencia aparte para la serie H-, que no toca la numeración
+    real del gimnasio.
+    El respaldo va en 0 y el monto real queda en la nota, que es
+    texto: así ninguna suma de dinero puede incluirlo por descuido
+    y contar dos veces el mismo ingreso. La base lo exige con tres
+    restricciones, de modo que la regla no depende de que la
+    aplicación sea el único camino.
+
+corregir-pases-de-un-dia.sql
+    Corrección de datos, no de esquema. Pone en el mismo día el fin
+    de los pases de un día vendidos antes de la corrección, que
+    quedaron con fecha_fin = fecha_inicio + 1 y dejaban entrar al
+    día siguiente sin pagar. Refresca el caché de la ficha. Se
+    puede correr dos veces.
 
 verificar.sql
     No escribe nada. Lee la base y dictamina si está al día.

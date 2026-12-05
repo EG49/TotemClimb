@@ -46,6 +46,7 @@ MOVIMIENTOS = """
            f.id_cliente    AS id_cliente
       FROM facturas f
      WHERE f.estado <> 'ANULADA'
+       AND NOT f.es_carga_historica
        AND f.saldo_pendiente = 0
        AND NOT EXISTS (SELECT 1 FROM pagos_fiado g
                         WHERE g.id_factura = f.id_factura)
@@ -64,6 +65,7 @@ MOVIMIENTOS = """
       FROM pagos_fiado g
       JOIN facturas f ON f.id_factura = g.id_factura
      WHERE f.estado <> 'ANULADA'
+       AND NOT f.es_carga_historica
 """
 
 
@@ -115,6 +117,7 @@ class ContabilidadRepositorio:
                            FILTER (WHERE f.estado <> 'ANULADA'), 0) AS descuentos
                   FROM facturas f
                  WHERE f.fecha::date BETWEEN %s AND %s
+                   AND NOT f.es_carga_historica
                  {filtro}
                 """,
                 # Cuatro veces los mismos parámetros: las tres
@@ -242,6 +245,7 @@ class ContabilidadRepositorio:
                        count(*) AS n_facturas
                   FROM facturas f
                  WHERE f.estado = 'EMITIDA'
+                   AND NOT f.es_carga_historica
                    AND f.fecha::date BETWEEN %s AND %s
                    {filtro}
                  GROUP BY 1
@@ -262,6 +266,7 @@ class ContabilidadRepositorio:
                   FROM facturas f
                   JOIN empleados e ON e.id_empleado = f.id_empleado
                  WHERE f.estado = 'EMITIDA'
+                   AND NOT f.es_carga_historica
                    AND f.fecha::date BETWEEN %s AND %s
                    {filtro}
                  GROUP BY 1

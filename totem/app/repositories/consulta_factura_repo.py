@@ -63,6 +63,16 @@ class ConsultaFacturaRepositorio:
     def _condiciones(self, filtros: dict):
         condiciones, parametros = [], []
 
+        # Los respaldos de carga histórica no son facturas del gimnasio.
+        # Existen para sostener una vigencia que se cobró antes de que
+        # hubiera sistema, y van en 0.
+        #
+        # El filtro vive acá y no en cada consulta porque este método lo
+        # comparten las cinco: listar, contar, resumen, agrupado y
+        # exportar. Repetido cinco veces, la sexta que se escriba se
+        # olvidaría, y la lista diría una cosa y el resumen otra.
+        condiciones.append("NOT f.es_carga_historica")
+
         if filtros.get("q"):
             condiciones.append(
                 "((c.nombre || ' ' || c.apellido) ILIKE %s "
