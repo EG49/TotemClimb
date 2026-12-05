@@ -557,7 +557,77 @@ class CobroService:
                 },
             )
 
+        # La constancia del pase, a quien no lo pago.
+        #
+        # Va despues de la transaccion y en segundo plano: un servidor
+        # de correo lento no puede dejar al cajero esperando, y un
+        # correo que no sale no puede deshacer una venta que ya se
+        # cobro. Si falla, queda en la bitacora.
+        if ids_acompaniantes:
+            self._avisar_a_acompaniantes(
+                ids_acompaniantes, cliente, id_empleado)
+
         return id_factura, convertido
+
+    def _avisar_a_acompaniantes(self, ids, comprador, id_empleado) -> None:
+        """Le dice a cada acompañante que tiene pase, y hasta cuándo.
+
+        Solo a quien tenga correo registrado. No se le pide el correo a
+        nadie en el mostrador solo para esto: quien no lo tenga se
+        entera igual, porque vino con quien pagó.
+
+        No es la factura. La factura es una sola y va a nombre del
+        comprador; esto es la constancia de que a esta persona le toca
+        una entrada, que es lo que evita la discusión de "pagué tres y
+        solo dejaron pasar a dos".
+        """
+        from app.services.correo_service import (
+            CorreoNoConfigurado, ServicioCorreo)
+
+        servicio = ServicioCorreo()
+        if not servicio.configurado():
+            return
+
+        destinatarios, datos = [], None
+        with obtener_cursor() as cursor:
+            for id_otro in ids:
+                cursor.execute(
+                    """SELECT c.nombre, c.correo, m.fecha_inicio, m.fecha_fin,
+                              m.dias_totales, p.nombre AS plan_nombre
+                         FROM membresias m
+                         JOIN clientes c ON c.id_cliente = m.id_cliente
+                         JOIN planes_membresia p ON p.id_plan = m.id_plan
+                        WHERE m.id_cliente = %s AND m.estado = 'ACTIVA'
+                     ORDER BY m.id_membresia DESC LIMIT 1""", (id_otro,))
+                fila = cursor.fetchone()
+                if fila is None or not (fila["correo"] or "").strip():
+                    continue
+                destinatarios.append({"correo": fila["correo"],
+                                      "nombre": fila["nombre"]})
+                datos = fila
+
+        if not destinatarios:
+            return
+
+        dias = (datos["fecha_fin"] - datos["fecha_inicio"]).days + 1
+        try:
+            servicio.enviar_aviso(
+                destinatarios=destinatarios,
+                asunto="Su pase en Totem Climb Gym",
+                plantilla="pase_habilitado",
+                contexto={
+                    "quien_pago": comprador.nombre_completo,
+                    "plan_nombre": datos["plan_nombre"],
+                    "fecha_texto": datos["fecha_inicio"].strftime("%d/%m/%Y"),
+                    "fecha_fin_texto": datos["fecha_fin"].strftime("%d/%m/%Y"),
+                    "dias": dias,
+                    "entradas": datos["dias_totales"],
+                },
+                id_empleado=id_empleado,
+            )
+        except (CorreoNoConfigurado, ValueError):
+            # Que no salga el aviso no puede tumbar una venta cobrada.
+            pass
 
     @staticmethod
     def _leer_acompaniantes(formulario: dict) -> list[dict]:
@@ -587,6 +657,9 @@ class CobroService:
                     "nombre": str(a["nombre"]).strip(),
                     "apellido": str(a.get("apellido") or "").strip(),
                     "cedula": str(a.get("cedula") or "").strip() or None,
+                    # Opcional: si lo dan, reciben la constancia de su
+                    # pase. No se lo pide nadie en el mostrador.
+                    "correo": str(a.get("correo") or "").strip() or None,
                 })
         return limpios
 
@@ -613,6 +686,7 @@ class CobroService:
                 "nombre": a["nombre"],
                 "apellido": a["apellido"] or "—",
                 "cedula": a["cedula"],
+                "correo": a.get("correo"),
             }, cursor))
         return ids
 

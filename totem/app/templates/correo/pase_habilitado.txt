@@ -1,0 +1,25 @@
+{#
+  Version en texto plano. No es decorativa: sin ella varios filtros
+  marcan el mensaje como sospechoso y algunos clientes no muestran nada.
+-#}
+{% if destinatario.nombre %}Hola, {{ destinatario.nombre }}.{% else %}Hola.{% endif %}
+
+{{ quien_pago }} compro un pase a su nombre, asi que
+{% if dias == 1 %}hoy {{ fecha_texto }} puede{% else %}puede{% endif %} entrar a
+Totem Climb Gym.
+
+SU PASE
+{{ plan_nombre }}
+{% if dias == 1 -%}
+Valido solo hoy, {{ fecha_texto }}.
+{%- else -%}
+Valido del {{ fecha_texto }} al {{ fecha_fin_texto }}.
+{%- endif %}
+{% if entradas and entradas > 1 %}Entradas: {{ entradas }}.{% endif %}
+
+Presentese en recepcion con su cedula.
+
+Este mensaje es una constancia de su pase. La factura va a nombre de
+quien pago.
+
+Totem Climb Gym

@@ -121,6 +121,8 @@
                  style="max-width:150px">
           <input type="text" id="acomp-cedula" placeholder="Cédula (opcional)"
                  style="max-width:150px">
+          <input type="email" id="acomp-correo" placeholder="Correo (opcional)"
+                 style="max-width:180px">
           <button type="button" class="btn-ghost small"
                   onclick="agregarAcompNuevo()">Agregar sin registrar</button>
         </div>
@@ -439,9 +441,10 @@
     const nombre = document.getElementById('acomp-nombre').value.trim();
     const apellido = document.getElementById('acomp-apellido').value.trim();
     const cedula = document.getElementById('acomp-cedula').value.trim();
+    const correo = document.getElementById('acomp-correo').value.trim();
     if (!nombre) { alert('Escriba al menos el nombre.'); return; }
-    agregarAcomp({nombre, apellido, cedula});
-    ['acomp-nombre','acomp-apellido','acomp-cedula'].forEach(
+    agregarAcomp({nombre, apellido, cedula, correo});
+    ['acomp-nombre','acomp-apellido','acomp-cedula','acomp-correo'].forEach(
       id => document.getElementById(id).value = '');
   }
 

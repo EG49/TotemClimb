@@ -41,6 +41,47 @@ def cobrar(servicio, id_cliente, id_plan, cantidad, acompaniantes):
     return id_factura
 
 
+BUZON = []
+
+
+def _interceptar_correos():
+    """Se queda con los mensajes en vez de mandarlos.
+
+    Se reemplaza la entrega, no el envio: asi se ejerce todo el camino
+    (armado del mensaje, una copia por persona, el hilo) y lo unico que
+    no ocurre es hablar con el servidor de correo, que en una prueba no
+    tiene por que estar levantado.
+    """
+    from app.services.correo_service import ServicioCorreo
+
+    def guardar(self, mensaje):
+        BUZON.append({
+            "para": mensaje["To"],
+            "asunto": mensaje["Subject"],
+            "resumen": " ".join(
+                mensaje.get_body(("plain",)).get_content().split())[:110],
+        })
+
+    ServicioCorreo._entregar = guardar
+    # En desarrollo no hay servidor de correo configurado, y sin eso el
+    # servicio se va sin mandar nada. Se le dice que si lo esta: lo que
+    # se quiere probar es que el aviso se arme y salga uno por persona,
+    # no la configuracion de la maquina.
+    ServicioCorreo.configurado = classmethod(lambda cls: True)
+    ServicioCorreo._ajustes = classmethod(lambda cls: {
+        "servidor": "localhost", "puerto": 25, "usuario": "u",
+        "password": "x", "tls": False,
+        "remitente": "totem@ejemplo.com", "nombre": "Totem Climb Gym"})
+
+
+def _revisar_correos(marca):
+    """Espera a los hilos de envio y devuelve lo interceptado."""
+    from app.services.correo_service import esperar_envios
+
+    esperar_envios(10)
+    return list(BUZON)
+
+
 def main():
     app = crear_app()
     fallas = []
@@ -62,13 +103,18 @@ def main():
             cursor.execute("UPDATE membresias SET estado = 'CANCELADA' "
                            " WHERE id_cliente = %s", (id_cliente,))
 
+        _interceptar_correos()
         servicio = CobroService()
         # Una marca distinta por corrida: con una fija, las fichas
         # de una corrida anterior se cuentan como de esta.
         marca = "Prueba" + os.urandom(4).hex()
+        # Con correo a proposito: sin el, el aviso no se manda y la
+        # comprobacion de mas abajo pasaria sin haber ejercido nada.
         acompaniantes = [
-            {"nombre": marca + "A", "apellido": "Acompaniante"},
-            {"nombre": marca + "B", "apellido": "Acompaniante", "cedula": ""},
+            {"nombre": marca + "A", "apellido": "Acompaniante",
+             "correo": f"{marca.lower()}a@ejemplo.com"},
+            {"nombre": marca + "B", "apellido": "Acompaniante", "cedula": "",
+             "correo": f"{marca.lower()}b@ejemplo.com"},
         ]
 
         id_factura = cobrar(servicio, id_cliente, id_plan, 3, acompaniantes)
@@ -128,6 +174,23 @@ def main():
                 print("   mas personas que pases: avisa")
             else:
                 fallas.append(f"fallo por otra cosa: {list(e.errores)}")
+
+        # 5. La constancia sale a cada acompañante con correo, y en
+        #    mensajes separados: nunca todos en "Para".
+        enviados = _revisar_correos(marca)
+        print(f"   correos de constancia: {len(enviados)}")
+        if len(enviados) != 2:
+            fallas.append(f"salieron {len(enviados)} constancias y deberian "
+                          "ser 2, una por acompañante con correo")
+        for m in enviados:
+            if "," in m["para"]:
+                fallas.append(f"un correo salio con varios destinatarios: "
+                              f"{m['para']}")
+            if "pase" not in m["asunto"].lower():
+                fallas.append(f"asunto inesperado: {m['asunto']}")
+        if enviados:
+            print(f"      asunto: {enviados[0]['asunto']}")
+            print(f"      cuerpo: {enviados[0]['resumen']}")
 
         # Se limpia lo que creo la prueba.
         with obtener_cursor(commit=True) as cursor:
