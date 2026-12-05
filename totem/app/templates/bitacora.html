@@ -56,7 +56,12 @@
 <div class="card tabla">
   <table>
     <thead>
-      <tr><th>Fecha</th><th>Empleado</th><th>Acción</th><th>Sobre</th><th>Detalle</th></tr>
+      {# En el celular la fila se resume en la primera celda, que acá es
+         la fecha. Para una pantalla que responde "qué hizo cada empleado
+         y cuándo", mostrar solo el cuándo obliga a abrir fila por fila.
+         data-resumen sube la acción y el empleado al resumen. #}
+      <tr><th>Fecha</th><th data-resumen>Empleado</th>
+          <th data-resumen>Acción</th><th>Sobre</th><th>Detalle</th></tr>
     </thead>
     <tbody>
       {% for m in movimientos %}

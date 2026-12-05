@@ -47,6 +47,20 @@
       return th.textContent.trim();
     });
 
+    // Columnas que la tabla pide mostrar sin desplegar, con
+    // data-resumen en su <th>.
+    //
+    // La regla general es que solo la primera celda se ve, y para casi
+    // todas las pantallas alcanza porque esa primera celda es el
+    // nombre de algo. En la bitacora la primera columna es la fecha,
+    // asi que la fila quedaba diciendo solo "04/12/2026 19:32": para
+    // una pantalla cuyo proposito es "que hizo cada empleado y
+    // cuando", mostrar unicamente el cuando obliga a abrir fila por
+    // fila para encontrar cualquier cosa.
+    var enResumen = Array.prototype.map.call(encabezados, function (th) {
+      return th.hasAttribute('data-resumen');
+    });
+
     var filas = tabla.querySelectorAll('tbody tr');
     Array.prototype.forEach.call(filas, function (fila) {
       var celdas = fila.children;
@@ -68,6 +82,8 @@
         // de un despliegue es peor que mostrarlo.
         if (i === 0) {
           celda.classList.add('celda-resumen');
+        } else if (enResumen[i]) {
+          celda.classList.add('celda-resumen-extra');
         } else if (esAccion(celda)) {
           celda.classList.add('celda-acciones');
         } else if (esInsignia(celda)) {
