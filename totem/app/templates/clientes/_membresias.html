@@ -7,12 +7,84 @@
 
    Al mover la fecha se conserva lo que duraba, así que un plan de
    tres meses sigue durando tres meses. #}
-{% if membresias %}
+{# La tarjeta se dibuja aunque no haya ninguna membresía, siempre que
+   quien mira sea admin. Antes se escondía entera cuando la lista
+   estaba vacía, y eso dejaba el botón de cargar una membresía pasada
+   fuera del alcance de exactamente la persona que lo necesita: la que
+   todavía no tiene ninguna cargada. #}
+{% set puede_cargar = empleado and empleado.es_admin %}
+{% if membresias or puede_cargar %}
 <div class="card">
-  <h2 class="titulo-seccion">Membresías</h2>
+  <div class="card-cabecera">
+    <h2 class="titulo-seccion">Membresías</h2>
+    {% if puede_cargar %}
+      <button type="button" class="btn-ghost small"
+              onclick="alternarMembresiaPasada()">
+        Registrar una pasada
+      </button>
+    {% endif %}
+  </div>
   <div class="meta" style="margin-bottom:10px">
     De qué venta salió cada vigencia.
   </div>
+
+  {% if puede_cargar %}
+  {# Carga de lo que se cobró antes de que existiera el sistema.
+     No cobra nada: esa factura ya existe en el otro lado, y cobrarla
+     de nuevo haría que dos sistemas reclamen el mismo ingreso. #}
+  <div id="bloque-membresia-pasada" style="display:none; margin-bottom:14px">
+    <form method="post"
+          action="{{ url_for('clientes.registrar_membresia_pasada',
+                             id_cliente=cliente.id_cliente) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="rejilla-campos">
+        <div class="campo">
+          <label>Plan</label>
+          <select name="id_plan" required>
+            <option value="">Elija el plan...</option>
+            {% for p in planes %}
+              <option value="{{ p.id_plan }}">{{ p.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="campo">
+          <label>Vale desde</label>
+          <input type="date" name="fecha_inicio" required>
+        </div>
+        <div class="campo">
+          <label>Hasta</label>
+          <input type="date" name="fecha_fin" required>
+        </div>
+      </div>
+      <div class="campo">
+        <label>Dónde quedó el cobro</label>
+        <textarea name="nota_historica" rows="2" required
+                  placeholder="$65, efectivo, 27/11/2026. Factura 001-002-000123 en Contífico."></textarea>
+        <div class="meta" style="margin-top:5px">
+          El monto va acá y no en una casilla de dinero, a propósito:
+          escrito como texto no hay ninguna suma que pueda incluirlo
+          por descuido y contar dos veces lo mismo. Esta carga no
+          cobra nada ni emite factura.
+        </div>
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn-ghost"
+                onclick="alternarMembresiaPasada()">Cancelar</button>
+        <button type="submit" class="btn-primary">Registrar membresía</button>
+      </div>
+    </form>
+  </div>
+  <script>
+    function alternarMembresiaPasada(){
+      const b = document.getElementById('bloque-membresia-pasada');
+      b.style.display = b.style.display === 'none' ? 'block' : 'none';
+    }
+  </script>
+  {% endif %}
+
+  {% if not membresias %}
+    <div class="vacio">Todavía no tiene ninguna membresía registrada.</div>
+  {% else %}
   <div class="tabla-ancha">
     <table class="tabla-items" style="display:table;">
       <thead>
@@ -51,11 +123,12 @@
       </tbody>
     </table>
   </div>
-  {% if empleado and empleado.es_admin %}
+  {% if puede_cargar %}
   <div class="meta" style="margin-top:8px">
     Al mover el inicio, el fin se corre lo mismo: la membresía conserva
     lo que duraba.
   </div>
+  {% endif %}
   {% endif %}
 </div>
 {% endif %}

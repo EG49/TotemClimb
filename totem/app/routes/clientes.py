@@ -13,6 +13,7 @@ from flask import (
 )
 
 from app.security import admin_requerido, login_requerido
+from app.repositories.catalogo_repo import PlanRepositorio
 from app.repositories.cliente_repo import CAMPOS as CAMPOS_ESCRIBIBLES
 from app.services.cliente_service import ClienteService
 from app.services.membresia_service import MembresiaService
@@ -165,7 +166,7 @@ def editar(id_cliente):
                 cliente=cliente,
                 datos=request.form,
                 menores=servicio.menores_de(id_cliente),
-                membresias=MembresiaService().listar_de_cliente(id_cliente),
+                **_contexto_membresias(id_cliente),
                 errores=e.errores,
             )
 
@@ -177,7 +178,7 @@ def editar(id_cliente):
         cliente=cliente,
         datos=_a_formulario(cliente),
         menores=servicio.menores_de(id_cliente),
-        membresias=MembresiaService().listar_de_cliente(id_cliente),
+        **_contexto_membresias(id_cliente),
         errores={},
     )
 
@@ -201,7 +202,7 @@ def menor(id_cliente):
             flash("Revise los campos marcados.", "error")
             return render_template(
                 "clientes/menor.html", cliente=cliente, datos=request.form,
-                membresias=MembresiaService().listar_de_cliente(id_cliente),
+                **_contexto_membresias(id_cliente),
                 errores=e.errores,
             )
 
@@ -210,7 +211,7 @@ def menor(id_cliente):
 
     return render_template(
         "clientes/menor.html", cliente=cliente, datos=_a_formulario(cliente),
-        membresias=MembresiaService().listar_de_cliente(id_cliente), errores={}
+        **_contexto_membresias(id_cliente), errores={}
     )
 
 
@@ -250,6 +251,52 @@ def revisar_correo():
             "sugerencia": sugerencia,
         })
     return jsonify({"aviso": None, "tipo": None})
+
+
+def _contexto_membresias(id_cliente: int) -> dict:
+    """Lo que la sección de membresías de la ficha necesita.
+
+    Va en una función porque la ficha se dibuja en cuatro lugares: el
+    adulto y el menor, cada uno en su versión normal y en la que vuelve
+    con errores. Repetido en los cuatro, el día que se agregue un dato
+    se agrega en tres y la pantalla de error sale distinta de la
+    normal, que es justo cuando menos ayuda. Ya pasó con la lista de
+    campos del formulario.
+    """
+    return {
+        "membresias": MembresiaService().listar_de_cliente(id_cliente),
+        "planes": PlanRepositorio().listar(),
+    }
+
+
+@bp.post("/<int:id_cliente>/membresias/historica")
+@admin_requerido
+def registrar_membresia_pasada(id_cliente):
+    """Registra una membresía cobrada antes de que existiera el sistema.
+
+    No cobra nada: esa plata ya está facturada en el otro lado, y
+    cobrarla de nuevo haría que dos sistemas reclamen el mismo
+    ingreso. El monto real queda en la nota, que es texto, así que
+    ninguna suma puede incluirlo por descuido.
+
+    Va en la ficha y no en una pantalla aparte porque acá ya se sabe
+    de quién es: no hace falta buscar a la persona, y una pantalla
+    menos es una pantalla menos donde perderse.
+    """
+    formulario = request.form.to_dict()
+    formulario["id_cliente"] = str(id_cliente)
+    try:
+        creada = MembresiaService().crear_historica(
+            formulario, g.empleado["id_empleado"])
+    except ErrorValidacion as e:
+        flash(list(e.errores.values())[0], "error")
+    else:
+        flash(f"Membresía registrada: {creada['plan_nombre']}, del "
+              f"{creada['fecha_inicio']:%d/%m/%Y} al "
+              f"{creada['fecha_fin']:%d/%m/%Y}. No se cobró nada.", "ok")
+    destino = ("clientes.menor" if servicio_es_menor(id_cliente)
+               else "clientes.editar")
+    return redirect(url_for(destino, id_cliente=id_cliente))
 
 
 @bp.post("/<int:id_cliente>/membresias/<int:id_membresia>/inicio")
