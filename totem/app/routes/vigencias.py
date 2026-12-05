@@ -1,4 +1,16 @@
-"""Ventana de administración de membresías.
+"""Ventana de administración de vigencias.
+
+Por qué "Vigencias" y no "Membresías"
+-------------------------------------
+Porque esta pantalla lista todo: pases del día, promos, paquetes y
+mensualidades. Y en el panel "Membresías activas" ya significa otra
+cosa, planes de 30 días o más.
+
+La misma palabra con dos alcances en la misma aplicación no se
+descubre: se decide con el número que se miró primero. Además
+"vigencia" es la palabra que el código ya usa en todos lados
+—vigente_hasta, mover_vigencia, fin_vigencia_actual—, así que la
+pantalla se llama como lo que maneja.
 
 Para qué existe
 ---------------
@@ -22,7 +34,7 @@ from app.security import admin_requerido
 from app.services.membresia_service import MembresiaService
 from app.services.validaciones import ErrorValidacion
 
-bp = Blueprint("membresias", __name__, url_prefix="/membresias")
+bp = Blueprint("vigencias", __name__, url_prefix="/vigencias")
 
 ESTADOS = [
     ("vigentes", "Vigentes"),
@@ -40,7 +52,7 @@ def lista():
         "q": (request.args.get("q") or "").strip(),
     }
     return render_template(
-        "membresias/lista.html",
+        "vigencias/lista.html",
         membresias=MembresiaRepositorio().listar(filtros),
         planes=PlanRepositorio().listar(),
         filtros=filtros,
@@ -68,7 +80,7 @@ def crear_historica():
         # vez la gente escribe cualquier cosa con tal de salir.
         filtros = {"estado": request.args.get("estado", "vigentes"), "q": ""}
         return render_template(
-            "membresias/lista.html",
+            "vigencias/lista.html",
             membresias=MembresiaRepositorio().listar(filtros),
             planes=PlanRepositorio().listar(),
             filtros=filtros,
@@ -81,7 +93,7 @@ def crear_historica():
     flash(f"Vigencia registrada: {creada['plan_nombre']}, del "
           f"{creada['fecha_inicio']:%d/%m/%Y} al "
           f"{creada['fecha_fin']:%d/%m/%Y}. No se cobró nada.", "exito")
-    return redirect(url_for("membresias.lista"))
+    return redirect(url_for("vigencias.lista"))
 
 
 @bp.post("/<int:id_membresia>/inicio")
@@ -98,5 +110,5 @@ def cambiar_inicio(id_membresia):
         flash(f"{movida['plan_nombre']}: ahora vale del "
               f"{movida['fecha_inicio']:%d/%m/%Y} al "
               f"{movida['fecha_fin']:%d/%m/%Y}.", "exito")
-    return redirect(url_for("membresias.lista",
+    return redirect(url_for("vigencias.lista",
                             estado=request.args.get("estado", "vigentes")))

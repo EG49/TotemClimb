@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block titulo %}Membresías — Totem Climb Gym{% endblock %}
-{% block nav_membresias %}active{% endblock %}
+{% block titulo %}Vigencias — Totem Climb Gym{% endblock %}
+{% block nav_vigencias %}active{% endblock %}
 
 {% block contenido %}
 <div class="encabezado">
   <div>
-    <div class="page-title">Membresías</div>
+    <div class="page-title">Vigencias</div>
     <div class="page-sub">
       {{ membresias|length }} vigencia{{ 's' if membresias|length != 1 }} ·
       solo administrador
@@ -33,7 +33,7 @@
     </div>
   </div>
 
-  <form method="post" action="{{ url_for('membresias.crear_historica') }}">
+  <form method="post" action="{{ url_for('vigencias.crear_historica') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="id_cliente" id="id_cliente"
            value="{{ datos.get('id_cliente', '') }}">
@@ -179,7 +179,7 @@
         </td>
         <td>
           <form method="post" class="acciones"
-                action="{{ url_for('membresias.cambiar_inicio',
+                action="{{ url_for('vigencias.cambiar_inicio',
                                    id_membresia=m.id_membresia,
                                    estado=filtros.estado) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
