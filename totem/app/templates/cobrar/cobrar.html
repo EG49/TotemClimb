@@ -12,6 +12,7 @@
          value='{{ items_previos or "[]" }}'>
   <input type="hidden" name="id_cliente" id="id_cliente" value="{{ cliente.id_cliente if cliente else '' }}">
   <input type="hidden" name="id_cliente_pareja" id="id_cliente_pareja" value="">
+  <input type="hidden" name="acompaniantes_json" id="acompaniantes_json" value="[]">
 
   <div class="cobro-izquierda">
 
@@ -63,7 +64,8 @@
               <option value="plan|{{ p.id_plan }}" data-precio="{{ p.precio }}"
                       data-nombre="{{ p.nombre }}"
                       data-descuento="{{ 1 if p.permite_descuento else 0 }}"
-                      data-pareja="{{ 1 if p.permite_pareja else 0 }}">
+                      data-pareja="{{ 1 if p.permite_pareja else 0 }}"
+                      data-pase="{{ 1 if p.unidad_duracion == 'DIA' and p.duracion == 1 else 0 }}">
                 {{ p.nombre }} — {{ p.precio_texto }}
               </option>
             {% endfor %}
@@ -93,6 +95,35 @@
         </div>
         {% if errores.get('id_cliente_pareja') %}<div class="error">{{ errores['id_cliente_pareja'] }}</div>{% endif %}
         <div id="tarjeta-pareja" class="tarjeta-cliente" style="display:none"></div>
+      </div>
+
+      {# Para quién es cada pase.
+         Quien paga tres pases para él y dos amigos no compra tres
+         entradas suyas: compra una para cada uno. Cada acompañante
+         necesita su propia ficha, para el deslinde y para que el
+         torniquete sepa a quién dejar pasar. #}
+      <div id="bloque-acompaniantes" class="bloque-pareja" style="display:none">
+        <div class="seccion" style="font-size:15px;">¿Para quién son los pases?</div>
+        <div class="seccion-nota" id="nota-acompaniantes"></div>
+        {% if errores.get('acompaniantes') %}
+          <div class="error">{{ errores['acompaniantes'] }}</div>
+        {% endif %}
+        <div id="lista-acompaniantes"></div>
+        <div class="picker" id="picker-acomp">
+          <input type="text" id="buscar-acomp" autocomplete="off"
+                 placeholder="Buscar a la persona...">
+          <div class="picker-list" id="lista-acomp"></div>
+        </div>
+        <div class="fila-inline" style="margin-top:8px; gap:8px; flex-wrap:wrap">
+          <input type="text" id="acomp-nombre" placeholder="Nombre"
+                 style="max-width:150px">
+          <input type="text" id="acomp-apellido" placeholder="Apellido"
+                 style="max-width:150px">
+          <input type="text" id="acomp-cedula" placeholder="Cédula (opcional)"
+                 style="max-width:150px">
+          <button type="button" class="btn-ghost small"
+                  onclick="agregarAcompNuevo()">Agregar sin registrar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -208,7 +239,8 @@
         nombre: opcion.dataset.nombre,
         precio: parseFloat(opcion.dataset.precio),
         descuento: opcion.dataset.descuento === '1',
-        pareja: opcion.dataset.pareja === '1'
+        pareja: opcion.dataset.pareja === '1',
+        pase: opcion.dataset.pase === '1'
       });
     }
   }
@@ -239,7 +271,8 @@
         nombre: opcion.dataset.nombre,
         precio: parseFloat(opcion.dataset.precio),
         descuento: opcion.dataset.descuento === '1',
-        pareja: opcion.dataset.pareja === '1'
+        pareja: opcion.dataset.pareja === '1',
+        pase: opcion.dataset.pase === '1'
       });
     }
     sel.value = ''; document.getElementById('cantidad').value = 1;
@@ -264,6 +297,23 @@
     document.getElementById('items_json').value = JSON.stringify(
       items.map(i => ({tipo: i.tipo, id_item: i.id_item, cantidad: i.cantidad}))
     );
+
+    // Para quién son los pases
+    const conPases = items.find(i => i.pase && i.cantidad > 1);
+    const bloqueAcomp = document.getElementById('bloque-acompaniantes');
+    bloqueAcomp.style.display = conPases ? 'block' : 'none';
+    if (conPases) {
+      const faltan = conPases.cantidad - acompaniantes.length - 1;
+      document.getElementById('nota-acompaniantes').textContent =
+        `${conPases.cantidad} pases: uno es de quien paga. ` +
+        (faltan > 0
+          ? `Falta decir para quién ${faltan === 1 ? 'es el otro' : 'son los otros ' + faltan}.`
+          : 'Ya están todos anotados.');
+    } else if (acompaniantes.length) {
+      acompaniantes = [];
+      guardarAcompaniantes();
+    }
+    pintarAcompaniantes();
 
     // Segunda persona
     const conPareja = items.find(i => i.pareja);
@@ -347,6 +397,59 @@
     recalcular();
   }
 
+  // --- Acompañantes: para quién es cada pase ---
+  let acompaniantes = [];
+
+  function guardarAcompaniantes(){
+    document.getElementById('acompaniantes_json').value =
+      JSON.stringify(acompaniantes);
+  }
+
+  function pintarAcompaniantes(){
+    const caja = document.getElementById('lista-acompaniantes');
+    caja.innerHTML = acompaniantes.map((a, n) => `
+      <div class="tarjeta-cliente" style="display:flex; margin-bottom:6px">
+        <div class="tarjeta-menor-datos">
+          <div class="nombre">${a.nombre} ${a.apellido || ''}</div>
+          <div class="meta">${a.id_cliente ? 'CI ' + (a.cedula || '—') : 'Ficha nueva' + (a.cedula ? ' · CI ' + a.cedula : '')}</div>
+        </div>
+        <button type="button" class="btn-ghost small"
+                onclick="quitarAcomp(${n})">Quitar</button>
+      </div>`).join('');
+    guardarAcompaniantes();
+  }
+
+  function cabenMas(){
+    const linea = items.find(i => i.pase && i.cantidad > 1);
+    if (!linea) return false;
+    // Uno de los pases es de quien paga; el resto se reparte.
+    return acompaniantes.length < linea.cantidad - 1;
+  }
+
+  function agregarAcomp(persona){
+    if (!cabenMas()) {
+      alert('No quedan pases por repartir. Agregue más pases primero.');
+      return;
+    }
+    acompaniantes.push(persona);
+    pintar();
+  }
+
+  function agregarAcompNuevo(){
+    const nombre = document.getElementById('acomp-nombre').value.trim();
+    const apellido = document.getElementById('acomp-apellido').value.trim();
+    const cedula = document.getElementById('acomp-cedula').value.trim();
+    if (!nombre) { alert('Escriba al menos el nombre.'); return; }
+    agregarAcomp({nombre, apellido, cedula});
+    ['acomp-nombre','acomp-apellido','acomp-cedula'].forEach(
+      id => document.getElementById(id).value = '');
+  }
+
+  function quitarAcomp(n){
+    acompaniantes.splice(n, 1);
+    pintar();
+  }
+
   // --- Buscadores de cliente ---
   function montarBuscador(campoId, listaId, alElegir){
     const campo = document.getElementById(campoId);
@@ -397,6 +500,12 @@
     document.getElementById('tarjeta-cliente').insertAdjacentHTML('beforeend',
       '<button type="button" class="btn-ghost small" onclick="quitarCliente()">Cambiar</button>');
     document.getElementById('picker-cliente').style.display = 'none';
+  });
+
+  montarBuscador('buscar-acomp', 'lista-acomp', datos => {
+    agregarAcomp({id_cliente: parseInt(datos.id), nombre: datos.nombre,
+                  apellido: '', cedula: datos.cedula});
+    document.getElementById('buscar-acomp').value = '';
   });
 
   montarBuscador('buscar-pareja', 'lista-pareja', datos => {

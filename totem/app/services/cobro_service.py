@@ -18,6 +18,7 @@ Reglas que viven aquí:
   * Todo el cobro ocurre en una sola transacción.
 """
 
+import json
 import calendar
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -151,16 +152,23 @@ class CobroService:
                 if plan is None or not plan.activo:
                     errores[f"item_{indice}"] = "Ese plan ya no está disponible."
                     continue
-                # Un plan se vende de a uno: dos membresías para la misma
-                # persona no tendrían sentido. La promo de pareja ya
-                # genera dos vigencias desde una sola línea.
+                # La cantidad vale también para los planes. Siete pases
+                # son siete entradas, y tres pases pueden ser para tres
+                # personas distintas.
+                #
+                # Antes esto estaba fijo en 1, y la pantalla sí dejaba
+                # elegir la cantidad: el total de la lista decía $70 y
+                # la factura cobraba $10. No se notó porque la prueba
+                # llamaba a la creación de la membresía directamente,
+                # sin pasar por acá. Probar la función en vez del camino
+                # deja fuera justo el trecho donde estaba el defecto.
                 lineas.append(
                     LineaCobro(
                         tipo=PLAN,
                         id_item=plan.id_plan,
                         nombre=plan.nombre,
                         precio_unitario=plan.precio,
-                        cantidad=1,
+                        cantidad=cantidad,
                         permite_descuento=plan.permite_descuento,
                         permite_pareja=plan.permite_pareja,
                         dia_semana=plan.dia_semana,
@@ -236,6 +244,30 @@ class CobroService:
         cliente = self.clientes.obtener(id_cliente) if id_cliente else None
         if cliente is None:
             errores["id_cliente"] = "Elige un cliente."
+
+        # Acompañantes: para quién es cada pase.
+        #
+        # Se leen antes de cobrar para poder avisar en la pantalla si
+        # hay más personas que entradas. Las fichas se crean después,
+        # ya dentro de la transacción del cobro: si el cobro falla, no
+        # pueden quedar clientes sueltos de una venta que no ocurrió.
+        acompaniantes = self._leer_acompaniantes(formulario)
+        linea_pase = next((l for l in lineas if l.es_pase_de_un_dia), None)
+        if acompaniantes:
+            if linea_pase is None:
+                errores["acompaniantes"] = (
+                    "Hay acompañantes anotados pero ningún pase en la venta.")
+            elif len(acompaniantes) > linea_pase.cantidad:
+                errores["acompaniantes"] = (
+                    f"Anotó {len(acompaniantes)} personas y compró "
+                    f"{linea_pase.cantidad} pase(s). Agregue pases o quite "
+                    "personas.")
+            for a in acompaniantes:
+                if a.get("id_cliente") and cliente is not None \
+                        and a["id_cliente"] == cliente.id_cliente:
+                    errores["acompaniantes"] = (
+                        "Quien paga ya recibe su pase: no hace falta "
+                        "anotarlo también como acompañante.")
 
         # Pareja: solo si hay un plan que la permita
         linea_pareja = next((l for l in lineas if l.permite_pareja), None)
@@ -366,6 +398,12 @@ class CobroService:
                 cursor,
             )
 
+            # Las fichas de los acompañantes se crean acá, dentro de
+            # la transacción: si el cobro falla más abajo, no quedan
+            # clientes sueltos de una venta que nunca ocurrió.
+            ids_acompaniantes = self._resolver_acompaniantes(
+                acompaniantes, id_empleado, cursor)
+
             clientes_tocados = set()
 
             for linea in lineas:
@@ -381,17 +419,41 @@ class CobroService:
 
                 if linea.es_plan:
                     plan = self.planes.obtener(linea.id_item)
-                    ids = [cliente.id_cliente]
-                    if linea.permite_pareja and cliente_pareja is not None:
-                        ids.append(cliente_pareja.id_cliente)
+
+                    # Pases comprados para otras personas.
+                    #
+                    # Quien paga tres pases para él y dos amigos no
+                    # compra tres entradas suyas: compra una para cada
+                    # uno. El torniquete va a tener que dejar pasar a
+                    # los tres, y para eso cada uno necesita su propia
+                    # vigencia y su propia ficha.
+                    #
+                    # Las entradas que no se reparten se quedan con
+                    # quien pagó.
+                    repartidos = (ids_acompaniantes
+                                  if linea.es_pase_de_un_dia else [])
+                    para_el_comprador = linea.cantidad - len(repartidos)
 
                     creadas = []
-                    for id_c in ids:
+                    if para_el_comprador > 0:
                         creadas.append(
-                            self._crear_membresia(plan, id_c, id_factura,
-                                                  cursor, linea.cantidad)
-                        )
-                        clientes_tocados.add(id_c)
+                            self._crear_membresia(plan, cliente.id_cliente,
+                                                  id_factura, cursor,
+                                                  para_el_comprador))
+                        clientes_tocados.add(cliente.id_cliente)
+
+                    for id_otro in repartidos:
+                        self._crear_membresia(plan, id_otro, id_factura,
+                                              cursor, 1)
+                        clientes_tocados.add(id_otro)
+
+                    if linea.permite_pareja and cliente_pareja is not None:
+                        creadas.append(
+                            self._crear_membresia(plan,
+                                                  cliente_pareja.id_cliente,
+                                                  id_factura, cursor,
+                                                  linea.cantidad))
+                        clientes_tocados.add(cliente_pareja.id_cliente)
 
                     if len(creadas) == 2:
                         self.membresias.enlazar_pareja(creadas[0], creadas[1], cursor)
@@ -497,6 +559,63 @@ class CobroService:
 
         return id_factura, convertido
 
+    @staticmethod
+    def _leer_acompaniantes(formulario: dict) -> list[dict]:
+        """Las personas para las que se compraron los otros pases.
+
+        Vienen de la pantalla como JSON. Cada una es una ficha que ya
+        existe (id_cliente) o una persona nueva (nombre y cédula).
+        """
+        crudo = (formulario.get("acompaniantes_json") or "").strip()
+        if not crudo or crudo == "[]":
+            return []
+        try:
+            lista = json.loads(crudo)
+        except ValueError:
+            return []
+        limpios = []
+        for a in lista if isinstance(lista, list) else []:
+            if not isinstance(a, dict):
+                continue
+            if a.get("id_cliente"):
+                try:
+                    limpios.append({"id_cliente": int(a["id_cliente"])})
+                except (TypeError, ValueError):
+                    continue
+            elif (a.get("nombre") or "").strip():
+                limpios.append({
+                    "nombre": str(a["nombre"]).strip(),
+                    "apellido": str(a.get("apellido") or "").strip(),
+                    "cedula": str(a.get("cedula") or "").strip() or None,
+                })
+        return limpios
+
+    def _resolver_acompaniantes(self, acompaniantes: list[dict],
+                                id_empleado: int, cursor) -> list[int]:
+        """Devuelve el id de cada acompañante, creando al que no exista.
+
+        La ficha del que no está registrado se crea con lo mínimo:
+        nombre, apellido y cédula si la dio. Sin celular ni correo, que
+        es lo que el alta normal exige a un adulto.
+
+        Eso es a propósito. Quien llega con dos amigos a escalar no se
+        va a quedar media hora en el mostrador dictando correos, y una
+        ficha incompleta sirve igual para lo que hace falta hoy: que
+        quede constancia de quién escaló, y que el torniquete tenga a
+        quién dejar pasar. El resto se completa cuando vuelvan.
+        """
+        ids = []
+        for a in acompaniantes:
+            if a.get("id_cliente"):
+                ids.append(a["id_cliente"])
+                continue
+            ids.append(self.clientes.crear({
+                "nombre": a["nombre"],
+                "apellido": a["apellido"] or "—",
+                "cedula": a["cedula"],
+            }, cursor))
+        return ids
+
     def _crear_membresia(self, plan, id_cliente: int, id_factura: int, cursor,
                          cantidad: int = 1) -> int:
         """Crea la vigencia de un plan para un cliente.
@@ -522,7 +641,17 @@ class CobroService:
         if plan.unidad_duracion == MES:
             fin = sumar_meses(inicio, plan.duracion * cantidad)
         else:
-            fin = inicio + timedelta(days=plan.duracion * cantidad)
+            # El último día es el día que se compró, no el siguiente.
+            #
+            # Antes era inicio + duracion, y como el acceso se decide
+            # con fecha_fin >= CURRENT_DATE, un pase de un día valía dos:
+            # el que se compró y el de mañana. Quien pagaba diez dólares
+            # a las cinco de la tarde podía volver al otro día a las
+            # diez de la mañana sin pagar.
+            #
+            # Restando uno, un pase de un día vale ese día, y un paquete
+            # de treinta vale treinta días, no treinta y uno.
+            fin = inicio + timedelta(days=plan.duracion * cantidad - 1)
 
         # Las entradas vienen del plan; si no las trae, no es un pase.
         dias = (plan.dias_incluidos * cantidad

@@ -79,7 +79,10 @@ def main():
                               f"deberian ser {esperadas}")
             if m["dias_restantes"] != m["dias_totales"]:
                 fallas.append("las entradas restantes no arrancan completas")
-            dias = (m["fecha_fin"] - m["fecha_inicio"]).days
+            # Dias inclusivos: un pase de un dia vale el dia que se
+            # compro, asi que inicio y fin son el mismo dia y eso es
+            # UN dia, no cero.
+            dias = (m["fecha_fin"] - m["fecha_inicio"]).days + 1
             if dias != pase.duracion * 7:
                 fallas.append(f"la vigencia dura {dias} dias y deberia durar "
                               f"{pase.duracion * 7}")
