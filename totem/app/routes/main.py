@@ -29,8 +29,8 @@ MESES = [
 DIAS_SEMANA = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 
 
-def _armar_avisos(repositorio: PanelRepositorio) -> tuple[list[dict], int, int, int]:
-    """Junta los tres tipos de aviso en una sola lista ordenable.
+def _armar_avisos(repositorio: PanelRepositorio) -> tuple[list[dict], dict]:
+    """Junta los avisos en una sola lista ordenable.
 
     Cada aviso trae ya su etiqueta, su detalle y sus acciones, para que
     la plantilla solo tenga que pintarlos.
@@ -52,7 +52,7 @@ def _armar_avisos(repositorio: PanelRepositorio) -> tuple[list[dict], int, int, 
 
         avisos.append(
             {
-                "tipo": "membresia",
+                "tipo": "por_vencer",
                 "clase": clase,
                 "etiqueta": etiqueta,
                 "cliente": v["cliente_nombre"],
@@ -122,15 +122,86 @@ def _armar_avisos(repositorio: PanelRepositorio) -> tuple[list[dict], int, int, 
             }
         )
 
+
+    # Quiénes están al día. No es un pendiente, es una consulta: no
+    # había ninguna pantalla donde verlo, y la vigencia de un socio es
+    # lo primero que se pregunta en el mostrador.
+    vigentes = repositorio.membresias_vigentes()
+    for v in vigentes:
+        dias = v["dias"]
+        if dias == 0:
+            detalle = "Vence hoy"
+        elif dias == 1:
+            detalle = "Le queda 1 día"
+        else:
+            detalle = f"Le quedan {dias} días"
+        entradas = (f" · {v['dias_restantes']} entradas"
+                    if v["dias_restantes"] else "")
+        avisos.append(
+            {
+                "tipo": "vigente",
+                "clase": "vigente",
+                "etiqueta": "Al día",
+                "cliente": v["cliente_nombre"],
+                "subtitulo": f"{v['plan_nombre']}{entradas}",
+                "detalle": f"{detalle} ({v['fecha_fin'].strftime('%d/%m/%Y')})",
+                # Detrás de todo lo que sí necesita acción.
+                "orden": 1000 + dias,
+                "acciones": [
+                    (
+                        "Ver ficha",
+                        url_for("clientes.editar", id_cliente=v["id_cliente"]),
+                        "btn-ghost small",
+                    )
+                ],
+            }
+        )
+
+    cumples = repositorio.cumpleanios()
+    for c in cumples:
+        if c["faltan"] == 0:
+            detalle, clase = "Cumple hoy", "vigente"
+        elif c["faltan"] == 1:
+            detalle, clase = "Cumple mañana", "por_vencer"
+        else:
+            detalle = f"Cumple en {c['faltan']} días"
+            clase = "por_vencer"
+        avisos.append(
+            {
+                "tipo": "cumple",
+                "clase": clase,
+                "etiqueta": "Cumpleaños",
+                "cliente": c["cliente_nombre"],
+                "subtitulo": (f"{c['plan_nombre']} · {c['dias_totales']} "
+                              f"entradas · {c['telefono'] or 'sin celular'}"),
+                "detalle": (f"{detalle} ({c['fecha_cumple'].strftime('%d/%m')}) "
+                            f"· cumple {c['cumple']}"),
+                "orden": -800 + c["faltan"],
+                "acciones": [
+                    (
+                        "Ver ficha",
+                        url_for("clientes.editar", id_cliente=c["id_cliente"]),
+                        "btn-ghost small",
+                    )
+                ],
+            }
+        )
+
     avisos.sort(key=lambda a: a["orden"])
-    return avisos, len(vencimientos), len(mayores), len(fiadas)
+    return avisos, {
+        "por_vencer": len(vencimientos),
+        "mayoria": len(mayores),
+        "fiado": len(fiadas),
+        "vigente": len(vigentes),
+        "cumple": len(cumples),
+    }
 
 
 @bp.route("/")
 @login_requerido
 def panel():
     repositorio = PanelRepositorio()
-    avisos, n_membresias, n_mayoria, n_fiado = _armar_avisos(repositorio)
+    avisos, cuentas = _armar_avisos(repositorio)
 
     hoy = date.today()
     primero = hoy.replace(day=1)
@@ -149,9 +220,7 @@ def panel():
         stats=repositorio.estadisticas(),
         respaldo=respaldo,
         avisos=avisos,
-        n_membresias=n_membresias,
-        n_mayoria=n_mayoria,
-        n_fiado=n_fiado,
+        cuentas=cuentas,
         hoy=hoy,
         fecha_larga=f"{hoy.day} de {MESES[hoy.month - 1]} de {hoy.year}",
         nombre_mes=f"{MESES[hoy.month - 1].capitalize()} {hoy.year}",

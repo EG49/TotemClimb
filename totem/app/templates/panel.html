@@ -98,16 +98,20 @@
     <div class="card-cabecera">
       <div>
         <div class="seccion">Avisos</div>
-        <div class="seccion-nota">Lo que necesita atención hoy</div>
+        <div class="seccion-nota">Lo que necesita atención, y quiénes están al día</div>
       </div>
     </div>
 
     <div class="chips" style="padding:0 20px 14px;">
+      {# "Membresías" decía una cosa y contaba otra: eran las vencidas
+         y por vencer. Ahora cada pestaña se llama como lo que muestra. #}
       {% for clave, etiqueta, n in [
             ('todos', 'Todos', avisos|length),
-            ('membresia', 'Membresías', n_membresias),
-            ('mayoria', 'Mayoría de edad', n_mayoria),
-            ('fiado', 'Por cobrar', n_fiado)] %}
+            ('por_vencer', 'Por vencer', cuentas.por_vencer),
+            ('vigente', 'Al día', cuentas.vigente),
+            ('cumple', 'Cumpleaños', cuentas.cumple),
+            ('mayoria', 'Mayoría de edad', cuentas.mayoria),
+            ('fiado', 'Por cobrar', cuentas.fiado)] %}
         <button type="button" class="chip {{ 'active' if clave == 'todos' }}"
                 data-filtro="{{ clave }}" onclick="filtrarAvisos('{{ clave }}', this)">
           {{ etiqueta }} <span>{{ n }}</span>
