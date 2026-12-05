@@ -49,6 +49,44 @@ class FacturaRepositorio:
         )
         return cursor.fetchone()["numero"]
 
+    def siguiente_numero_historico(self, cursor) -> str:
+        """Próximo número de la serie histórica, con prefijo H-.
+
+        Serie aparte a propósito. La F- es la numeración real del
+        gimnasio: si un registro histórico le consumiera un número,
+        dejaría un hueco en una secuencia que se mira para cuadrar y
+        nadie sabría por qué falta.
+        """
+        cursor.execute(
+            "SELECT 'H-' || lpad(nextval('seq_numero_historico')::text, 6, '0')"
+            " AS numero"
+        )
+        return cursor.fetchone()["numero"]
+
+    def crear_historica(self, datos: dict, cursor) -> int:
+        """Crea el respaldo de una vigencia cobrada fuera del sistema.
+
+        El monto va en 0 y el real vive en nota_historica, que es
+        texto. Así ninguna suma de dinero puede equivocarse: no hay
+        nada que sumar. La base lo exige con chk_factura_historica_sin_monto,
+        de modo que la regla no depende de que este método sea el único
+        camino.
+        """
+        cursor.execute(
+            """
+            INSERT INTO facturas
+                (numero_factura, id_cliente, id_empleado, metodo_pago,
+                 descuento_porcentaje, iva_porcentaje, subtotal, iva, total,
+                 estado, saldo_pendiente, es_carga_historica, nota_historica)
+            VALUES (%(numero_factura)s, %(id_cliente)s, %(id_empleado)s,
+                    'EFECTIVO', 0, 0, 0, 0, 0, 'EMITIDA', 0, TRUE,
+                    %(nota_historica)s)
+            RETURNING id_factura
+            """,
+            datos,
+        )
+        return cursor.fetchone()["id_factura"]
+
     def crear(self, datos: dict, cursor) -> int:
         cursor.execute(
             """
@@ -159,6 +197,56 @@ class MembresiaRepositorio:
         )
         fila = cursor.fetchone()
         return fila["fin"] if fila else None
+
+    def listar(self, filtros: dict, limite: int = 200) -> list[dict]:
+        """Membresías para la ventana de administración.
+
+        Trae de qué respaldo salió cada una y si ese respaldo es una
+        carga histórica, porque es lo primero que se pregunta al mirar
+        una vigencia que no tiene venta detrás.
+        """
+        condiciones = ["TRUE"]
+        parametros: list = []
+
+        estado = (filtros.get("estado") or "vigentes").strip()
+        if estado == "vigentes":
+            condiciones.append(
+                "m.estado = 'ACTIVA' AND m.fecha_fin >= CURRENT_DATE")
+        elif estado == "vencidas":
+            condiciones.append(
+                "m.estado = 'ACTIVA' AND m.fecha_fin < CURRENT_DATE")
+        elif estado == "historicas":
+            condiciones.append("f.es_carga_historica")
+
+        if filtros.get("q"):
+            condiciones.append(
+                "((c.nombre || ' ' || c.apellido) ILIKE %s OR c.cedula LIKE %s)")
+            patron = f"%{filtros['q']}%"
+            parametros += [patron, patron]
+
+        with obtener_cursor() as cursor:
+            cursor.execute(
+                f"""
+                SELECT m.id_membresia, m.id_cliente, m.fecha_inicio,
+                       m.fecha_fin, m.dias_totales, m.dias_restantes,
+                       m.estado,
+                       (m.fecha_fin - CURRENT_DATE) AS dias,
+                       c.nombre || ' ' || c.apellido AS cliente_nombre,
+                       c.cedula,
+                       p.nombre AS plan_nombre,
+                       f.numero_factura, f.es_carga_historica,
+                       f.nota_historica
+                  FROM membresias m
+                  JOIN clientes c ON c.id_cliente = m.id_cliente
+                  JOIN planes_membresia p ON p.id_plan = m.id_plan
+                  JOIN facturas f ON f.id_factura = m.id_factura
+                 WHERE {' AND '.join(condiciones)}
+                 ORDER BY m.fecha_fin DESC, c.apellido, c.nombre
+                 LIMIT %s
+                """,
+                parametros + [limite],
+            )
+            return cursor.fetchall()
 
     def listar_por_cliente(self, id_cliente: int, cursor) -> list[dict]:
         """Las membresías del cliente, de la más nueva a la más vieja.

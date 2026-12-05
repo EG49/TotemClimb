@@ -149,7 +149,12 @@ class EmpleadoRepositorio:
             cursor.execute(
                 """
                 SELECT
-                  (SELECT count(*) FROM facturas WHERE id_empleado = %(id)s)
+                  -- Sin excluir las cargas históricas, a quien registra
+                  -- vigencias viejas se le contarían como facturas
+                  -- emitidas y su ficha diría que vendió lo que no
+                  -- vendió.
+                  (SELECT count(*) FROM facturas
+                    WHERE id_empleado = %(id)s AND NOT es_carga_historica)
                     AS facturas,
                   (SELECT COALESCE(SUM(total), 0) FROM facturas
                     WHERE id_empleado = %(id)s AND estado = 'EMITIDA') AS facturado,
