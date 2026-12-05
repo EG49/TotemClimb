@@ -85,6 +85,38 @@ def main():
         if not fallas:
             print(f"admin: las {len(rutas)} vistas abren")
 
+        # La pantalla dice vigencias Y personas, que no son lo mismo:
+        # quien tiene mensualidad y un paquete aparece dos veces. Si
+        # dijera un solo numero, se leeria como el del panel, que
+        # cuenta personas, y no es ese.
+        cuerpo = cliente.get("/vigencias/").get_data(as_text=True)
+        if not re.search(r"\d+ vigencias?\s*\n?\s*de \d+ personas?", cuerpo):
+            fallas.append("la pantalla no dice cuantas vigencias y cuantas "
+                          "personas son")
+        else:
+            print("admin: dice vigencias y personas, que no son lo mismo")
+
+        # El aviso de lista cortada. Se baja el tope para que el corte
+        # ocurra de verdad: comprobarlo con un tope de 500 contra una
+        # base de 60 filas seria comprobar que el aviso no sale, que es
+        # lo que pasa siempre.
+        from app.routes import vigencias as modulo
+        tope = modulo.POR_PANTALLA
+        try:
+            modulo.POR_PANTALLA = 2
+            cuerpo = cliente.get("/vigencias/").get_data(as_text=True)
+            if "llegó al tope" not in cuerpo:
+                fallas.append("con la lista cortada, la pantalla no avisa: "
+                              "se lee como si estuviera completa")
+            else:
+                print("admin: con la lista cortada, avisa")
+        finally:
+            modulo.POR_PANTALLA = tope
+
+        cuerpo = cliente.get("/vigencias/").get_data(as_text=True)
+        if "llegó al tope" in cuerpo:
+            fallas.append("avisa de lista cortada cuando no lo esta")
+
     with app.test_client() as cliente:
         sesion(cliente, id_empleado, ROL_MOSTRADOR)
         r = cliente.get("/vigencias/")

@@ -36,6 +36,11 @@ from app.services.validaciones import ErrorValidacion
 
 bp = Blueprint("vigencias", __name__, url_prefix="/vigencias")
 
+# Cuántas filas trae la pantalla. Si la lista llega al tope, la
+# pantalla lo dice: una lista cortada en silencio es peor que una
+# lista larga, porque se la lee como si estuviera completa.
+POR_PANTALLA = 500
+
 ESTADOS = [
     ("vigentes", "Vigentes"),
     ("vencidas", "Vencidas"),
@@ -53,13 +58,33 @@ def lista():
     }
     return render_template(
         "vigencias/lista.html",
-        membresias=MembresiaRepositorio().listar(filtros),
-        planes=PlanRepositorio().listar(),
-        filtros=filtros,
-        estados=ESTADOS,
-        errores={},
-        datos={},
+        **_contexto(filtros), errores={}, datos={},
     )
+
+
+def _contexto(filtros: dict) -> dict:
+    """Lo que la pantalla necesita, armado en un solo lugar.
+
+    Va en una función porque la vista y el formulario que falla
+    arman lo mismo. Repetido en los dos, el día que se agregue un
+    dato se agrega en uno solo y la pantalla de error sale distinta
+    de la normal, que es justo cuando menos ayuda.
+    """
+    filas = MembresiaRepositorio().listar(filtros, limite=POR_PANTALLA)
+    return {
+        "membresias": filas,
+        # Las filas no son personas: quien tiene la mensualidad y un
+        # paquete de pases aparece dos veces, con razón. Se muestran
+        # las dos cifras porque el panel cuenta personas y esta
+        # pantalla cuenta vigencias, y dos números parecidos con
+        # nombres parecidos terminan en una decisión equivocada.
+        "personas": len({f["id_cliente"] for f in filas}),
+        "cortada": len(filas) >= POR_PANTALLA,
+        "por_pantalla": POR_PANTALLA,
+        "planes": PlanRepositorio().listar(),
+        "filtros": filtros,
+        "estados": ESTADOS,
+    }
 
 
 @bp.post("/historica")
@@ -81,10 +106,7 @@ def crear_historica():
         filtros = {"estado": request.args.get("estado", "vigentes"), "q": ""}
         return render_template(
             "vigencias/lista.html",
-            membresias=MembresiaRepositorio().listar(filtros),
-            planes=PlanRepositorio().listar(),
-            filtros=filtros,
-            estados=ESTADOS,
+            **_contexto(filtros),
             errores=e.errores,
             datos=request.form,
             abrir_formulario=True,
