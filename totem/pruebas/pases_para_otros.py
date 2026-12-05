@@ -92,9 +92,15 @@ def main():
                            " ORDER BY id_cliente LIMIT 1")
             id_cliente = cursor.fetchone()["id_cliente"]
             cursor.execute(
+                # Se excluye la promo de pareja y se ordena: sin eso,
+                # la prueba tomaba "un plan de un dia cualquiera" y el
+                # motor podia devolver la promo del jueves, que exige
+                # una segunda persona y habria hecho fallar la prueba
+                # por una razon que no es la que se esta probando.
                 "SELECT id_plan FROM planes_membresia "
                 " WHERE unidad_duracion = 'DIA' AND duracion = 1 "
-                "   AND activo LIMIT 1")
+                "   AND activo AND NOT permite_pareja "
+                " ORDER BY id_plan LIMIT 1")
             fila = cursor.fetchone()
             if fila is None:
                 print("no hay plan de un dia activo; nada que probar")
