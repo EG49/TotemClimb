@@ -1052,6 +1052,17 @@ aside .nota-pie{ padding:0; border-top:0; }
   /* El resumen: lo que se ve sin desplegar. Deja sitio a la flecha. */
   .celda-resumen{ padding-right:30px !important; }
 
+  /* Columnas que la tabla pidio mostrar sin desplegar, con
+     data-resumen en su <th>. Van debajo de la primera celda, en el
+     orden en que estan en la tabla. */
+  .celda-resumen-extra{
+    display:block !important;
+    padding:2px 30px 0 0 !important;
+    font-size:13.5px;
+    border:none !important;
+  }
+  .celda-resumen-extra:last-of-type{ padding-bottom:2px !important; }
+
   /* El estado va en el resumen, alineado con el nombre. */
   .celda-insignia{ margin-top:8px; }
   .celda-insignia .pill{ display:inline-block; }
