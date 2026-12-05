@@ -285,7 +285,11 @@ a.btn-primary{ text-decoration:none; }
 .meta{ font-size:12px; color:var(--ink-soft); margin-top:2px; }
 .meta.nota{ color:var(--teal-texto); font-weight:600; }
 .vacio{ color:var(--ink-soft); text-align:center; padding:36px 18px; }
-.acciones{ display:flex; gap:8px; justify-content:flex-end; }
+/* align-items hace falta: sin el, los hijos se estiran a la altura de
+   la fila y el texto de una pildora queda pegado arriba, mas alto que
+   el del boton de al lado. Se nota en la cabecera de la factura, donde
+   PAGADA quedaba montada sobre "Ver comprobante". */
+.acciones{ display:flex; gap:8px; justify-content:flex-end; align-items:center; }
 .paginacion{ display:flex; align-items:center; gap:14px; justify-content:center; margin-top:18px; }
 
 .etiqueta-menor{
