@@ -30,6 +30,114 @@ from app.repositories.panel_repo import (  # noqa: E402
     DIAS_CUMPLEANIOS, ENTRADAS_PARA_CUMPLEANIOS, PanelRepositorio)
 
 
+def _probar_quien_es_socio(repo):
+    """Tres personas armadas a mano, tres respuestas distintas.
+
+    El caso que importa es el tercero. "La membresia que mas lejos
+    llega" se buscaba entre TODA vigencia activa, pases incluidos. A
+    quien tiene la mensualidad y encima compra un pase, el pase le
+    corre ese maximo un dia mas alla; la fila de la mensualidad deja
+    de empatarlo y el socio desaparece de la lista por haber comprado
+    de mas. Es el mismo defecto en "Por vencer", y ahi se lleva el
+    aviso de renovacion con el.
+    """
+    fallas = []
+    hoy = date.today()
+    creados = {"clientes": [], "membresias": []}
+
+    with obtener_cursor(commit=True) as cursor:
+        cursor.execute(
+            "SELECT id_plan FROM planes_membresia "
+            " WHERE activo AND unidad_duracion = 'MES' ORDER BY id_plan LIMIT 1")
+        mensual = cursor.fetchone()
+        cursor.execute(
+            "SELECT id_plan FROM planes_membresia "
+            " WHERE activo AND unidad_duracion = 'DIA' AND duracion = 1 "
+            " ORDER BY id_plan LIMIT 1")
+        pase = cursor.fetchone()
+        cursor.execute("SELECT id_factura FROM facturas ORDER BY id_factura "
+                       " LIMIT 1")
+        factura = cursor.fetchone()
+        if not (mensual and pase and factura):
+            print("   (faltan plan mensual, pase o factura; no se puede armar)")
+            return fallas
+
+        def cliente(nombre):
+            cursor.execute(
+                "INSERT INTO clientes (nombre, apellido) VALUES (%s, 'Prueba')"
+                " RETURNING id_cliente", (nombre,))
+            id_c = cursor.fetchone()["id_cliente"]
+            creados["clientes"].append(id_c)
+            return id_c
+
+        def vigencia(id_cliente, plan, inicio, fin):
+            cursor.execute(
+                "INSERT INTO membresias (id_cliente, id_plan, id_factura,"
+                " fecha_inicio, fecha_fin, estado) "
+                "VALUES (%s, %s, %s, %s, %s, 'ACTIVA') RETURNING id_membresia",
+                (id_cliente, plan["id_plan"], factura["id_factura"],
+                 inicio, fin))
+            creados["membresias"].append(cursor.fetchone()["id_membresia"])
+
+        solo_pase = cliente("SoloPase")
+        vigencia(solo_pase, pase, hoy, hoy)
+
+        solo_mes = cliente("SoloMes")
+        vigencia(solo_mes, mensual, hoy, hoy + timedelta(days=20))
+
+        mes_y_pase = cliente("MesYPase")
+        vigencia(mes_y_pase, mensual, hoy, hoy + timedelta(days=20))
+        vigencia(mes_y_pase, pase, hoy + timedelta(days=21),
+                 hoy + timedelta(days=21))
+
+        por_vencer = cliente("PorVencerConPase")
+        vigencia(por_vencer, mensual, hoy - timedelta(days=28),
+                 hoy + timedelta(days=2))
+        vigencia(por_vencer, pase, hoy + timedelta(days=5),
+                 hoy + timedelta(days=5))
+
+    try:
+        activos = {v["id_cliente"]: v for v in repo.membresias_vigentes()}
+
+        if solo_pase in activos:
+            fallas.append("quien solo tiene un pase del dia aparece como "
+                          "membresia activa")
+        else:
+            print("   solo un pase del dia: no cuenta como membresia")
+
+        if solo_mes not in activos:
+            fallas.append("quien tiene mensualidad no aparece como activa")
+        else:
+            print("   mensualidad: cuenta")
+
+        if mes_y_pase not in activos:
+            fallas.append("quien tiene mensualidad Y un pase desaparecio de "
+                          "la lista: el pase le corrio el maximo")
+        else:
+            print(f"   mensualidad + pase: sigue contando, y por su "
+                  f"{activos[mes_y_pase]['plan_nombre']}")
+
+        # Limite alto a proposito: el de la pantalla es 20 y se llena
+        # con membresias vencidas hace meses, asi que el caso armado
+        # no entraria y la prueba pasaria sin haber comprobado nada.
+        ids_por_vencer = {v["id_cliente"]
+                          for v in repo.membresias_por_vencer(limite=5000)}
+        if por_vencer not in ids_por_vencer:
+            fallas.append("a quien tiene la mensualidad por vencer y encima "
+                          "un pase no se le avisa de la renovacion")
+        else:
+            print("   mensualidad por vencer + pase: el aviso igual sale")
+    finally:
+        with obtener_cursor(commit=True) as cursor:
+            if creados["membresias"]:
+                cursor.execute("DELETE FROM membresias WHERE id_membresia = "
+                               "ANY(%s)", (creados["membresias"],))
+            if creados["clientes"]:
+                cursor.execute("DELETE FROM clientes WHERE id_cliente = "
+                               "ANY(%s)", (creados["clientes"],))
+    return fallas
+
+
 def main():
     app = crear_app()
     fallas = []
@@ -65,19 +173,16 @@ def main():
             print("   (aviso: no hay pases en la ventana, el filtro no se "
                   "esta ejerciendo de verdad)")
 
-        # --- Al dia: cuadra con la base ---
+        # --- Membresias activas: solo planes de 30 dias o mas ---
+        #
+        # Se arman tres casos a proposito en vez de contar lo que ya
+        # hay. Contar la base con la misma condicion de la consulta
+        # haria que la prueba repita la implementacion: pasaria aunque
+        # las dos estuvieran mal de la misma manera.
         vigentes = repo.membresias_vigentes()
-        with obtener_cursor() as cursor:
-            cursor.execute(
-                """SELECT count(DISTINCT id_cliente) AS n FROM membresias
-                    WHERE estado = 'ACTIVA' AND fecha_fin >= CURRENT_DATE""")
-            esperados = cursor.fetchone()["n"]
-        print(f"al dia: {len(vigentes)} (en la base: {esperados})")
-        if len(vigentes) != esperados:
-            fallas.append(f"al dia muestra {len(vigentes)} y en la base hay "
-                          f"{esperados}")
         if len({v["id_cliente"] for v in vigentes}) != len(vigentes):
-            fallas.append("un cliente aparece dos veces en 'al dia'")
+            fallas.append("un cliente aparece dos veces en 'activas'")
+        fallas.extend(_probar_quien_es_socio(repo))
 
         # --- Cumpleaños: solo con paquete grande, y que encuentre ---
         antes = repo.cumpleanios()

@@ -135,8 +135,8 @@ def _armar_avisos(repositorio: PanelRepositorio) -> tuple[list[dict], dict]:
             detalle = "Le queda 1 día"
         else:
             detalle = f"Le quedan {dias} días"
-        entradas = (f" · {v['dias_restantes']} entradas"
-                    if v["dias_restantes"] else "")
+        n = v["dias_restantes"]
+        entradas = f" · {n} entrada{'s' if n != 1 else ''}" if n else ""
         avisos.append(
             {
                 "tipo": "vigente",
