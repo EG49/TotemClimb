@@ -114,16 +114,41 @@
                  placeholder="Buscar a la persona...">
           <div class="picker-list" id="lista-acomp"></div>
         </div>
-        <div class="fila-inline" style="margin-top:8px; gap:8px; flex-wrap:wrap">
-          <input type="text" id="acomp-nombre" placeholder="Nombre"
-                 class="campo-suelto" style="max-width:140px">
-          <input type="text" id="acomp-apellido" placeholder="Apellido"
-                 class="campo-suelto" style="max-width:140px">
-          <input type="text" id="acomp-cedula" placeholder="Cédula (opcional)"
-                 class="campo-suelto" style="max-width:150px">
-          <input type="email" id="acomp-correo" placeholder="Correo (opcional)"
-                 class="campo-suelto" style="max-width:170px">
+        {# Los campos sueltos van detrás de una casilla.
+
+           El camino normal es buscar a la persona, porque la mayoría
+           ya tiene ficha. Teniendo los cuatro campos siempre a la
+           vista, lo rápido es escribir el nombre y seguir, y así se
+           crea una ficha nueva de alguien que ya estaba: la misma
+           persona partida en dos, cada mitad con su historial. #}
+        <label class="fila-check compacta" style="margin-top:10px">
+          <input type="checkbox" id="chk-acomp-nuevo"
+                 onchange="alternarAcompNuevo(this)">
+          <span><b>No está registrada</b></span>
+        </label>
+
+        <div id="bloque-acomp-nuevo" style="display:none; margin-top:8px">
+          <div class="fila-inline" style="gap:8px; flex-wrap:wrap">
+            <input type="text" id="acomp-nombre" placeholder="Nombre"
+                   class="campo-suelto" style="max-width:140px">
+            <input type="text" id="acomp-apellido" placeholder="Apellido"
+                   class="campo-suelto" style="max-width:140px">
+            <input type="text" id="acomp-cedula" placeholder="Cédula (opcional)"
+                   class="campo-suelto" style="max-width:150px">
+            <input type="email" id="acomp-correo" placeholder="Correo (opcional)"
+                   class="campo-suelto" style="max-width:170px">
+          </div>
+          <div class="seccion-nota" style="margin-top:8px">
+            Esto le abre una ficha mínima a la persona, con lo que
+            escriba acá y nada más.<br>
+            Hace falta porque cada quien necesita su propia vigencia:
+            es lo que el torniquete va a leer para dejarla entrar.<br>
+            No es un registro completo. Queda sin datos de emergencia
+            y sin deslinde firmado.<br>
+            Se completa después desde su ficha, cuando venga con tiempo.
+          </div>
           <button type="button" class="btn-ghost small"
+                  style="margin-top:8px"
                   onclick="agregarAcompNuevo()">Agregar sin registrar</button>
         </div>
       </div>
@@ -449,6 +474,18 @@
     }
     acompaniantes.push(persona);
     pintar();
+  }
+
+  function alternarAcompNuevo(casilla){
+    const bloque = document.getElementById('bloque-acomp-nuevo');
+    bloque.style.display = casilla.checked ? 'block' : 'none';
+    // Al cerrar se vacían los campos. Si quedaran escritos, el
+    // empleado vería el bloque cerrado y creería que no hay nada
+    // pendiente, con media persona escrita y sin agregar.
+    if (!casilla.checked) {
+      ['acomp-nombre','acomp-apellido','acomp-cedula','acomp-correo']
+        .forEach(id => document.getElementById(id).value = '');
+    }
   }
 
   function agregarAcompNuevo(){
