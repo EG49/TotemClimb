@@ -1,0 +1,24 @@
+{# Iconos de la pestaña, en un solo lugar.
+
+   Van acá y no escritos en cada plantilla porque hay dos <head> en
+   el sistema: el de base.html y el de login.html, que no hereda de
+   base. Escritos en los dos, el día que cambie un archivo se cambia
+   en uno y la pantalla de login se queda con el icono viejo. Y es
+   justo la primera que ve todo el mundo.
+
+   El .ico lleva 16, 32 y 48 px y el navegador elige el que necesita.
+   A 16 es una T, porque a ese tamaño las patas del oso se juntan y
+   queda una mancha; desde 32 manda el oso, que es lo que identifica
+   al gimnasio.
+
+   No hace falta ponerles ?v= a mano: url_for ya le agrega la fecha
+   del archivo a todo lo estático, en _version_de_estaticos. Sin esa
+   versión el navegador se quedaría con el icono viejo durante días y
+   uno creería que el cambio no subió.
+
+   Los archivos se generan con scripts/hacer-iconos.py. #}
+<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}">
+<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='img/favicon-16.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+<meta name="theme-color" content="#3496a1">
