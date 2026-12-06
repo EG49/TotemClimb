@@ -170,6 +170,19 @@ def main():
                                    "ANY(%s) AND es_carga_historica",
                                    (facturas,))
 
+            # Y en la ficha de un cliente que todavia no existe, la
+            # tarjeta no se dibuja. El enlace del formulario necesita
+            # un id; sin cliente, la pantalla de crear clientes
+            # reventaba con un 500 y quedaba inservible.
+            r = cliente.get("/clientes/nuevo")
+            if r.status_code not in (200, 302):
+                fallas.append(f"/clientes/nuevo devolvio {r.status_code}")
+            elif r.status_code == 200 and BOTON in r.get_data(as_text=True):
+                fallas.append("la tarjeta de membresias se dibuja en la "
+                              "ficha de un cliente que no existe")
+            else:
+                print("cliente nuevo: la tarjeta no se dibuja")
+
             # El mostrador no lo ve.
             sesion(cliente, id_empleado, ROL_MOSTRADOR)
             r = cliente.get(f"/clientes/{sin_membresias}")

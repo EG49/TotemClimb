@@ -12,8 +12,14 @@
    estaba vacía, y eso dejaba el botón de cargar una membresía pasada
    fuera del alcance de exactamente la persona que lo necesita: la que
    todavía no tiene ninguna cargada. #}
-{% set puede_cargar = empleado and empleado.es_admin %}
-{% if membresias or puede_cargar %}
+{# Y nada de esto se dibuja en la ficha de alguien que todavia no
+   existe. En /clientes/nuevo no hay cliente, asi que el enlace del
+   formulario se quedaba sin id y la pagina entera reventaba con un
+   500: la pantalla de crear clientes, inservible, por una tarjeta
+   que no tenia por que estar ahi. #}
+{% set puede_cargar = cliente and cliente.id_cliente and empleado
+                      and empleado.es_admin %}
+{% if cliente and cliente.id_cliente and (membresias or puede_cargar) %}
 <div class="card">
   <div class="card-cabecera">
     <h2 class="titulo-seccion">Membresías</h2>
