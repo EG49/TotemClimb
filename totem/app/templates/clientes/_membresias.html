@@ -20,19 +20,29 @@
 {% set puede_cargar = cliente and cliente.id_cliente and empleado
                       and empleado.es_admin %}
 {% if cliente and cliente.id_cliente and (membresias or puede_cargar) %}
-<div class="card">
-  <div class="card-cabecera">
-    <h2 class="titulo-seccion">Membresías</h2>
+{# Se encabeza igual que "Menores a cargo", que es la tarjeta de al
+   lado: .seccion y .seccion-nota, y la misma separación de 20px. Con
+   un h2 propio esta era la unica tarjeta de la ficha con otro titulo,
+   y un titulo distinto se lee como otra pantalla, no como otra
+   seccion de la misma. #}
+<div class="card" style="margin-top:20px;">
+  {# display:flex va escrito acá porque .fila-inline, que es lo que
+     usa la pantalla de cobro para esto, no existe en el CSS: nunca
+     se definió. Sin la regla el botón caía debajo del subtítulo. #}
+  <div style="display:flex; justify-content:space-between;
+              align-items:flex-start; gap:12px">
+    <div>
+      <div class="seccion">Membresías</div>
+      <div class="seccion-nota">De qué venta salió cada vigencia.</div>
+    </div>
     {% if puede_cargar %}
-      <button type="button" class="btn-ghost small"
+      <button type="button" class="btn-ghost small" style="flex:none"
               onclick="alternarMembresiaPasada()">
         Registrar una pasada
       </button>
     {% endif %}
   </div>
-  <div class="meta" style="margin-bottom:10px">
-    De qué venta salió cada vigencia.
-  </div>
+  <div style="height:10px"></div>
 
   {% if puede_cargar %}
   {# Carga de lo que se cobró antes de que existiera el sistema.
