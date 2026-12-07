@@ -917,3 +917,11 @@ INSERT INTO empleados (nombre, apellido, usuario, password_hash, rol) VALUES
 -- GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO mi_usuario;
 -- ALTER DEFAULT PRIVILEGES IN SCHEMA public
 --     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO mi_usuario;
+-- ALTER DEFAULT PRIVILEGES IN SCHEMA public
+--     GRANT USAGE, SELECT ON SEQUENCES TO mi_usuario;
+--
+-- La ultima linea es facil de pasar por alto y cuesta cara: sin
+-- ella, las TABLAS futuras quedan cubiertas y las SECUENCIAS
+-- futuras no. Una migracion posterior crea una secuencia, pg_dump
+-- no puede leer su last_value y el respaldo entero falla cada
+-- noche. Ya paso una vez, con seq_numero_historico.

@@ -118,6 +118,50 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM productos
 
 SELECT '';
 
+-- Permisos de las secuencias.
+--
+-- Esto existe porque ya pasó: una migración creó seq_numero_historico
+-- y el usuario de la aplicación se quedó sin permiso sobre ella. El
+-- respaldo de la noche falló tres noches seguidas antes de que
+-- alguien lo mirara, y registrar una membresía pasada daba
+-- "permission denied" en la pantalla.
+--
+-- La causa es que el bloque de permisos del esquema fija
+-- ALTER DEFAULT PRIVILEGES solo ON TABLES, no ON SEQUENCES, así que
+-- toda secuencia creada después del alta nace sin permisos.
+-- Lo arregla Sql/arreglar-permisos-secuencias.sql.
+--
+-- Se comprueba acá y no en el respaldo porque un respaldo que falla
+-- avisa cuando ya hay días sin copia. Esto avisa al terminar de
+-- migrar, que es cuando se rompe.
+SELECT CASE WHEN app IS NULL
+            THEN 'OK    la base no tiene un usuario de aplicación aparte'
+            WHEN malas = 0
+            THEN 'OK    ' || app || ' puede leer las ' || total
+                 || ' secuencias'
+            ELSE 'REVISAR ' || malas || ' de ' || total || ' secuencias sin '
+                 || 'permiso para ' || app || '. El respaldo va a fallar. '
+                 || 'Corra arreglar-permisos-secuencias.sql'
+       END
+  FROM (
+    SELECT app,
+           (SELECT count(*) FROM pg_sequences WHERE schemaname = 'public')
+             AS total,
+           (SELECT count(*) FROM pg_sequences
+             WHERE schemaname = 'public' AND app IS NOT NULL
+               AND NOT has_sequence_privilege(
+                     app, format('%I.%I', schemaname, sequencename), 'USAGE'))
+             AS malas
+      FROM (SELECT (SELECT grantee FROM information_schema.role_table_grants
+                     WHERE table_schema = 'public' AND table_name = 'clientes'
+                       AND privilege_type = 'INSERT'
+                       AND grantee <> (SELECT pg_get_userbyid(relowner)
+                                         FROM pg_class
+                                        WHERE relname = 'clientes'
+                                          AND relkind = 'r')
+                     LIMIT 1) AS app) AS u
+  ) AS s;
+
 -- La fecha de vigencia que se guarda en el cliente es una copia de
 -- lo que dicen sus membresias, para no recalcularla en cada pantalla.
 -- Una copia puede quedar vieja, y si queda vieja por encima de la

@@ -76,6 +76,32 @@ ALTER TABLE facturas ADD CONSTRAINT chk_factura_historica_con_nota CHECK (
 -- huecos en una secuencia que se mira para cuadrar.
 CREATE SEQUENCE IF NOT EXISTS seq_numero_historico START 1;
 
+-- Y los permisos, que esta migracion olvido la primera vez.
+--
+-- Una secuencia nueva NO hereda los permisos del esquema: el bloque
+-- de alta fija ALTER DEFAULT PRIVILEGES solo ON TABLES. Sin esto,
+-- pg_dump falla al leer last_value y el respaldo de la noche se cae
+-- entero, y nextval() da "permission denied" al registrar una
+-- membresia pasada. Paso de verdad, tres noches seguidas.
+--
+-- El usuario se deduce igual que en arreglar-permisos-secuencias.sql,
+-- que ademas arregla la regla para las secuencias futuras.
+DO $$
+DECLARE app text;
+BEGIN
+    SELECT grantee INTO app FROM information_schema.role_table_grants
+     WHERE table_schema = 'public' AND table_name = 'clientes'
+       AND privilege_type = 'INSERT'
+       AND grantee <> (SELECT pg_get_userbyid(relowner) FROM pg_class
+                        WHERE relname = 'clientes' AND relkind = 'r')
+     LIMIT 1;
+    IF app IS NOT NULL THEN
+        EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE seq_numero_historico '
+                       'TO %I', app);
+        RAISE NOTICE 'permisos de la secuencia dados a %', app;
+    END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_facturas_historicas
     ON facturas (es_carga_historica)
  WHERE es_carga_historica;
