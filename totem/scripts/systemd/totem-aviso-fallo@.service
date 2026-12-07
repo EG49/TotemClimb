@@ -1,0 +1,32 @@
+# Manda un correo cuando otro servicio falla.
+#
+# Es una unidad PLANTILLA: la arroba al final la hace reutilizable.
+# Otro servicio la invoca con OnFailure= pasándole su propio nombre,
+# y ese nombre llega acá como %i. Así un solo archivo cubre el
+# respaldo, la aplicación y lo que venga después, en vez de un
+# servicio de aviso por cada cosa que pueda fallar.
+#
+# Instalación:
+#   sudo cp totem-aviso-fallo@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#
+# Y en la unidad que quiera vigilar, dentro de [Unit]:
+#   OnFailure=totem-aviso-fallo@%n.service
+
+[Unit]
+Description=Aviso por correo de que falló %i
+# Sin red no sale el correo. Si la red es justamente lo que está
+# caído, el aviso falla y queda en su propio journal.
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=totem
+Group=totem
+WorkingDirectory=/opt/totem/totem
+ExecStart=/opt/totem/venv/bin/python -m scripts.avisar_fallo %i
+
+# El aviso no debe reintentar eternamente: si el correo no sale, que
+# quede el registro y se acabe. Un reintento infinito llenaría el
+# journal y escondería el fallo original.
+TimeoutStartSec=60
