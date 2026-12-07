@@ -190,6 +190,17 @@ alter-membresias-historicas.sql
     restricciones, de modo que la regla no depende de que la
     aplicación sea el único camino.
 
+arreglar-permisos-secuencias.sql
+    Corrección de permisos, no de esquema. Le da acceso al usuario
+    de la aplicación sobre TODAS las secuencias y, sobre todo, fija
+    la regla para las que se creen después.
+    Hace falta porque el bloque de permisos del alta cubre las
+    tablas futuras pero no las secuencias futuras: una secuencia
+    creada por una migración posterior nace sin permisos, pg_dump no
+    puede leer su last_value y el respaldo de la noche falla entero.
+    Deduce el usuario; no hay que editar nada. Se puede correr dos
+    veces.
+
 corregir-pases-de-un-dia.sql
     Corrección de datos, no de esquema. Pone en el mismo día el fin
     de los pases de un día vendidos antes de la corrección, que
