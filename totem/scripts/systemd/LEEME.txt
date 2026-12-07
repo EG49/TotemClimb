@@ -1,0 +1,48 @@
+Unidades de systemd
+===================
+
+totem-aviso-fallo@.service
+    Manda un correo cuando otro servicio falla. Es una plantilla:
+    se instala una vez y la usan todas las unidades que quiera
+    vigilar.
+
+    Instalar:
+
+        sudo cp scripts/systemd/totem-aviso-fallo@.service \
+                /etc/systemd/system/
+        sudo systemctl daemon-reload
+
+    Avisar a alguien: agregue en el .env
+
+        CORREO_AVISOS=usted@sucorreo.com
+
+    No tiene valor por omisión a propósito. Un destinatario
+    adivinado manda el aviso a una dirección que nadie lee, que es
+    igual que no avisar pero pareciendo que sí.
+
+    Enganchar una unidad (ejemplo con el respaldo):
+
+        sudo systemctl edit totem-respaldo.service
+
+    y escriba:
+
+        [Unit]
+        OnFailure=totem-aviso-fallo@%n.service
+
+    El %n es el nombre de la propia unidad, así que la misma línea
+    sirve tal cual para cualquier otra.
+
+    COMPRUEBE QUE FUNCIONA. Un aviso que nunca se probó es una
+    suposición, y se descubre el día que falla algo y no llega nada:
+
+        sudo -u totem /opt/totem/venv/bin/python \
+             -m scripts.avisar_fallo --probar
+
+    Y la prueba de verdad, que recorre el camino entero incluido
+    systemd:
+
+        sudo systemctl start totem-aviso-fallo@totem-respaldo.service
+
+    Deben llegar dos correos. Si no llega ninguno, mire por qué:
+
+        journalctl -u 'totem-aviso-fallo@*' -n 30 --no-pager

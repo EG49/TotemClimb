@@ -104,6 +104,18 @@ class Config:
     MAIL_REMITENTE = os.getenv("MAIL_REMITENTE")
     MAIL_NOMBRE_REMITENTE = os.getenv("MAIL_NOMBRE_REMITENTE", "Totem Climb Gym")
 
+    # A quién avisarle cuando un servicio falle (el respaldo de la
+    # noche, sobre todo). Lo lee scripts/avisar_fallo.py, al que llama
+    # systemd por OnFailure=.
+    #
+    # No tiene valor por omisión a propósito: si no está puesto, el
+    # script lo dice y falla. Un destinatario adivinado manda el aviso
+    # a una dirección que nadie lee, que es igual que no avisar, pero
+    # pareciendo que sí.
+    #
+    # Pueden ser varios, separados por coma.
+    CORREO_AVISOS = os.getenv("CORREO_AVISOS")
+
     # ─── Quién emite los comprobantes electrónicos ────────────────
     #   "sri"     este sistema firma y manda al SRI, como veníamos
     #   "externa" los emite otro sistema (hoy Contífico, a partir del
