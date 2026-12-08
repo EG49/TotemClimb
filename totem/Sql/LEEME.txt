@@ -190,6 +190,14 @@ alter-membresias-historicas.sql
     restricciones, de modo que la regla no depende de que la
     aplicación sea el único camino.
 
+alter-telefonos-largos.sql
+    Ensancha telefono y contacto_emergencia de 10 a 30 caracteres,
+    y carga los números que habían quedado fuera.
+    Con 10 solo cabe un celular de Ecuador. Quedaron fuera cuatro
+    números extranjeros que el gimnasio usa para WhatsApp y un
+    representante que dejó dos números. No se truncaron a propósito:
+    un teléfono cortado parece válido y no lo es.
+
 arreglar-permisos-secuencias.sql
     Corrección de permisos, no de esquema. Le da acceso al usuario
     de la aplicación sobre TODAS las secuencias y, sobre todo, fija
