@@ -49,6 +49,9 @@ class Cliente:
     tipo_sangre: str | None = None
     direccion: str | None = None
     parentesco_representante: str | None = None
+    # Ficha interna, no una persona: hoy solo el consumidor final.
+    # Queda fuera de los listados, los avisos y los cumpleaños.
+    es_sistema: bool = False
 
     # Datos que vienen de otras tablas en el listado y el detalle.
     representante_nombre: str | None = None

@@ -45,6 +45,7 @@ from app.repositories.factura_repo import (
     MembresiaRepositorio,
 )
 from app.repositories.posible_cliente_repo import PosibleClienteRepositorio
+from app.services.bloque_service import TOPE_CONSUMIDOR_FINAL
 from app.services.sri_service import ServicioSri
 from app.services import bitacora_service as bit
 from app.services.bitacora_service import BitacoraService
@@ -246,6 +247,23 @@ class CobroService:
         if cliente is None:
             errores["id_cliente"] = "Elige un cliente."
 
+        # Consumidor final: la venta sin nombre.
+        #
+        # Sirve para el agua y la barra de cereal, que es cuando nadie
+        # da la cédula. No sirve para una membresía: una membresía
+        # tiene dueño, le abre el torniquete a alguien y necesita su
+        # deslinde firmado. Colgada del consumidor final, el acceso
+        # quedaría a nombre de nadie y lo podría usar cualquiera.
+        anonimo = cliente is not None and cliente.es_sistema
+        if anonimo:
+            planes = [l.nombre for l in lineas if l.es_plan]
+            if planes:
+                errores["id_cliente"] = (
+                    f"'{planes[0]}' le da acceso a una persona, así que "
+                    "necesita saber a quién. Elija al cliente o créele "
+                    "la ficha; el consumidor final es solo para "
+                    "productos.")
+
         # Acompañantes: para quién es cada pase.
         #
         # Se leen antes de cobrar para poder avisar en la pantalla si
@@ -387,6 +405,30 @@ class CobroService:
         else:
             if metodo not in METODOS_PAGO:
                 errores["metodo_pago"] = "Elige la forma de pago."
+
+        if anonimo:
+            # El tope.
+            #
+            # Se comprueba sobre el total con IVA y con el descuento
+            # ya aplicado, que es el número que va a la factura y el
+            # que el SRI mira.
+            if totales.total > TOPE_CONSUMIDOR_FINAL:
+                errores["id_cliente"] = (
+                    f"Son ${totales.total}, y una venta a consumidor "
+                    f"final llega hasta ${TOPE_CONSUMIDOR_FINAL:.2f}. "
+                    "Pídale la cédula y elija o cree al cliente.")
+
+            # Fiar a nadie.
+            #
+            # Una fiada es una deuda, y una deuda necesita a quién
+            # cobrarle. Al consumidor final no se le puede reclamar:
+            # quedaría en el listado de fiadas pendientes para
+            # siempre, sin manera de saldarla.
+            if fiar:
+                errores["monto_recibido"] = (
+                    "Al consumidor final no se le puede fiar: no hay a "
+                    "quién cobrarle después. Cobre completo o elija al "
+                    "cliente.")
 
         if errores:
             raise ErrorValidacion(errores)

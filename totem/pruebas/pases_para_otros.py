@@ -88,7 +88,7 @@ def main():
     with app.app_context():
         with obtener_cursor(commit=True) as cursor:
             cursor.execute("SELECT id_cliente FROM clientes "
-                           " WHERE id_representante IS NULL "
+                           " WHERE id_representante IS NULL AND NOT es_sistema "
                            " ORDER BY id_cliente LIMIT 1")
             id_cliente = cursor.fetchone()["id_cliente"]
             cursor.execute(

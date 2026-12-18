@@ -93,7 +93,8 @@ with app.app_context():
             """,
             (hoy,),
         )
-        cursor.execute("SELECT id_cliente FROM clientes LIMIT 1")
+        cursor.execute("SELECT id_cliente FROM clientes "
+                       " WHERE NOT es_sistema LIMIT 1")
         id_cliente = cursor.fetchone()["id_cliente"]
         cursor.execute("SELECT id_empleado FROM empleados LIMIT 1")
         id_empleado = cursor.fetchone()["id_empleado"]

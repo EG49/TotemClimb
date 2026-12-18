@@ -74,6 +74,7 @@ from app.repositories.sri_repo import (
     AUTORIZADA, DEVUELTA, ENVIADA, FACTURA, FIRMADA, NO_AUTORIZADA,
     PENDIENTE, SriRepositorio,
 )
+from app.services.bloque_service import TOPE_LEGAL_CONSUMIDOR_FINAL
 from app.services.sri import clave_acceso as ca
 from app.services.sri import factura_xml as fx
 from app.services.sri.firma import ErrorFirma, firmar
@@ -425,11 +426,18 @@ class ServicioSri:
 
     # --- Volver a emitir una rechazada ---------------------------
 
-    # Con IVA incluido. Son 50 y no 200: los 200 son el tope del
-    # regimen Negocio Popular (RIMPE), y para el regimen general son
-    # 50 desde el Decreto Ejecutivo 586 de noviembre de 2022. El SRI
-    # lo devuelve con el error 69.
-    TOPE_CONSUMIDOR_FINAL = Decimal("50.00")
+    # El tope de ley, no el del gimnasio.
+    #
+    # Acá se reemite una factura que YA se hizo y que el SRI rechazó.
+    # Lo único que decide si pasa es lo que el SRI acepta. El tope
+    # más bajo del negocio se aplica al vender, que es cuando todavía
+    # se puede pedir la cédula; aplicarlo también acá dejaría trabada
+    # una factura vieja perfectamente legal.
+    #
+    # Viene de bloque_service para que el número viva en un solo
+    # lugar: estuvo escrito dos veces, y dos copias de una regla se
+    # separan tarde o temprano.
+    TOPE_CONSUMIDOR_FINAL = TOPE_LEGAL_CONSUMIDOR_FINAL
 
     def reemitir(self, id_factura: int,
                  consumidor_final: bool = False,

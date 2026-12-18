@@ -292,6 +292,15 @@ class ClienteService:
         actual = self.repositorio.obtener(id_cliente)
         if actual is None:
             raise ValueError("El cliente no existe.")
+        # La ficha del consumidor final no se edita: renombrarla o
+        # ponerle una cédula rompería las ventas que ya cuelgan de
+        # ella. No sale en el listado, pero la URL se puede escribir a
+        # mano, y el candado tiene que estar donde se guarda.
+        if actual.es_sistema:
+            raise ValueError(
+                "El consumidor final es una ficha del sistema y no se "
+                "edita."
+            )
 
         datos = self._normalizar(datos_formulario)
         es_menor = actual.tiene_representante
@@ -373,6 +382,9 @@ class ClienteService:
 
     def obtener(self, id_cliente: int) -> Cliente | None:
         return self.repositorio.obtener(id_cliente)
+
+    def consumidor_final(self) -> Cliente | None:
+        return self.repositorio.consumidor_final()
 
     def menores_de(self, id_representante: int) -> list[Cliente]:
         return self.repositorio.menores_de(id_representante)

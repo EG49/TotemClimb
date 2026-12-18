@@ -33,7 +33,7 @@ _SELECT_BASE = """
            c.correo, c.telefono, c.genero, c.contacto_emergencia, c.referencia,
            c.seguro_nombre, c.seguro_numero, c.id_representante, c.fecha_registro,
            c.tipo_sangre, c.direccion, c.parentesco_representante,
-           c.correo_rebotado_en, c.correo_rebote_motivo,
+           c.correo_rebotado_en, c.correo_rebote_motivo, c.es_sistema,
            r.nombre || ' ' || r.apellido AS representante_nombre,
            (SELECT count(*) FROM clientes h
              WHERE h.id_representante = c.id_cliente) AS menores_a_cargo,
@@ -65,7 +65,12 @@ _FILTROS = {
 class ClienteRepositorio:
 
     def _condiciones(self, busqueda: str | None, filtro: str):
-        condiciones, parametros = [], []
+        # La ficha del consumidor final no es una persona: no se lista,
+        # no se busca y no se cuenta. Al cobro entra por su botón, que
+        # pasa el id directo, no por el buscador. Va acá y no en cada
+        # consulta porque todo el listado pasa por este punto; puesto
+        # más arriba, cualquier consulta nueva lo olvidaría.
+        condiciones, parametros = ["NOT c.es_sistema"], []
 
         if busqueda:
             condiciones.append(
@@ -133,6 +138,18 @@ class ClienteRepositorio:
     def obtener(self, id_cliente: int) -> Cliente | None:
         with obtener_cursor() as cursor:
             cursor.execute(f"{_SELECT_BASE} WHERE c.id_cliente = %s", (id_cliente,))
+            fila = cursor.fetchone()
+        return Cliente.desde_fila(fila) if fila else None
+
+    def consumidor_final(self) -> Cliente | None:
+        """La ficha de sistema a la que se cuelgan las ventas sin nombre.
+
+        Devuelve None si la migración no se ha corrido todavía. El
+        llamador decide qué hacer con eso; acá no se crea sola, porque
+        una ficha que aparece sola en producción es una sorpresa.
+        """
+        with obtener_cursor() as cursor:
+            cursor.execute(f"{_SELECT_BASE} WHERE c.es_sistema LIMIT 1")
             fila = cursor.fetchone()
         return Cliente.desde_fila(fila) if fila else None
 

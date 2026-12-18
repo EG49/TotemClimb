@@ -64,7 +64,7 @@ def main():
             # que importa: es donde la tarjeta no se dibujaba.
             cursor.execute(
                 """SELECT c.id_cliente FROM clientes c
-                    WHERE c.id_representante IS NULL
+                    WHERE c.id_representante IS NULL AND NOT c.es_sistema
                       AND EXISTS (SELECT 1 FROM membresias m
                                    WHERE m.id_cliente = c.id_cliente)
                     ORDER BY c.id_cliente LIMIT 1""")
@@ -73,7 +73,7 @@ def main():
 
             cursor.execute(
                 """SELECT c.id_cliente FROM clientes c
-                    WHERE c.id_representante IS NULL
+                    WHERE c.id_representante IS NULL AND NOT c.es_sistema
                       AND NOT EXISTS (SELECT 1 FROM membresias m
                                        WHERE m.id_cliente = c.id_cliente)
                     ORDER BY c.id_cliente LIMIT 1""")

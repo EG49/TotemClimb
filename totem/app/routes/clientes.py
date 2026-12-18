@@ -146,7 +146,11 @@ def nuevo():
 def editar(id_cliente):
     servicio = ClienteService()
     cliente = servicio.obtener(id_cliente)
-    if cliente is None:
+    # El consumidor final no tiene ficha que abrir. No sale en el
+    # listado, pero la URL se escribe a mano, y sin esto la pantalla
+    # se abría y el guardado moría con un error 500 en vez de decir
+    # que ahí no hay nada.
+    if cliente is None or cliente.es_sistema:
         abort(404)
 
     # Un menor se edita en su propia pantalla, que además muestra el
