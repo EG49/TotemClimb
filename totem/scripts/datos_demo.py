@@ -550,7 +550,7 @@ def main(argv=None) -> int:
         if reales:
             print(f"ALTO: la base tiene {reales} factura(s) que no son de prueba.")
             print("Este script es para una base de desarrollo, no para la del")
-            print("gimnasio. Si de verdad queres seguir, borra esas facturas o")
+            print("gimnasio. Si de verdad quiere seguir, borre esas facturas o")
             print("usa otra base.")
             return 1
 

@@ -14,6 +14,7 @@ from flask import (
 )
 
 from app.security import login_requerido
+from app.services.bloque_service import TOPE_CONSUMIDOR_FINAL
 from app.services.cliente_service import ClienteService
 from app.services.cobro_service import CobroService
 from app.services.correo_service import CorreoNoConfigurado, ServicioCorreo
@@ -47,6 +48,23 @@ def _extraer_items(formulario) -> list[dict]:
     ]
 
 
+def _pintar(servicio, clientes, **extra):
+    """Dibuja la pantalla de cobro.
+
+    La pantalla se arma en dos sitios: al entrar y al volver con
+    errores. Lo que es igual en ambos va acá, para que agregar un dato
+    nuevo no exija acordarse del otro llamado.
+    """
+    return render_template(
+        "cobrar/cobrar.html",
+        catalogo=servicio.catalogo_para_cobrar(),
+        iva=servicio.iva_vigente(),
+        consumidor_final=clientes.consumidor_final(),
+        tope_consumidor_final=TOPE_CONSUMIDOR_FINAL,
+        **extra,
+    )
+
+
 @bp.route("/", methods=["GET", "POST"])
 @login_requerido
 def cobrar():
@@ -77,10 +95,9 @@ def cobrar():
             id_pareja = request.form.get("id_cliente_pareja", type=int)
             # Lo que ya estaba agregado vuelve a la pantalla. Antes se
             # perdía con cualquier error y había que armarlo de nuevo.
-            return render_template(
-                "cobrar/cobrar.html",
-                catalogo=servicio.catalogo_para_cobrar(),
-                iva=servicio.iva_vigente(),
+            return _pintar(
+                servicio,
+                clientes,
                 cliente=clientes.obtener(seleccionado) if seleccionado else None,
                 pareja=clientes.obtener(id_pareja) if id_pareja else None,
                 items_previos=request.form.get("items_json") or "[]",
@@ -104,13 +121,7 @@ def cobrar():
 
         return redirect(url_for("cobrar.comprobante", id_factura=id_factura))
 
-    return render_template(
-        "cobrar/cobrar.html",
-        catalogo=servicio.catalogo_para_cobrar(),
-        iva=servicio.iva_vigente(),
-        cliente=cliente,
-        errores={},
-    )
+    return _pintar(servicio, clientes, cliente=cliente, errores={})
 
 
 @bp.route("/comprobante/<int:id_factura>")

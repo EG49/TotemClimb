@@ -40,7 +40,8 @@ CLAVE = "pase_encadenado"
 
 def preparar(cursor):
     """Un cliente con vigencia corriendo y el plan del pase del dia."""
-    cursor.execute("SELECT id_cliente FROM clientes ORDER BY id_cliente LIMIT 1")
+    cursor.execute("SELECT id_cliente FROM clientes"
+                   " WHERE NOT es_sistema ORDER BY id_cliente LIMIT 1")
     id_cliente = cursor.fetchone()["id_cliente"]
     cursor.execute("SELECT id_factura FROM facturas ORDER BY id_factura LIMIT 1")
     id_factura = cursor.fetchone()["id_factura"]

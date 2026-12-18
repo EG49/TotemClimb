@@ -33,13 +33,27 @@ CENTAVO = Decimal("0.01")
 # de esto el SRI exige identificar al comprador, imposible cuando son
 # decenas de clientes distintos que compraron un agua cada uno.
 #
-# Son 50 y no 200. Los 200 son el tope del regimen Negocio Popular
-# (RIMPE); para el regimen general son 50 desde el Decreto Ejecutivo
-# 586 de noviembre de 2022. Estuvo en 200 hasta que el SRI rechazo
-# una factura con el error 69: "La factura supera los 50 USD de
-# importe total por cuanto no puede ser emitida a nombre del
-# CONSUMIDOR FINAL".
-TOPE_CONSUMIDOR_FINAL = Decimal("50.00")
+# Son dos topes distintos y conviene no mezclarlos:
+#
+#   * El del SRI es 50, y es ley. No son 200: los 200 son el tope del
+#     regimen Negocio Popular (RIMPE); para el regimen general son 50
+#     desde el Decreto Ejecutivo 586 de noviembre de 2022. Estuvo en
+#     200 hasta que el SRI rechazo una factura con el error 69: "La
+#     factura supera los 50 USD de importe total por cuanto no puede
+#     ser emitida a nombre del CONSUMIDOR FINAL".
+#
+#   * El del gimnasio es 20, y es una decision del negocio: arriba de
+#     eso piden la cedula igual. Es mas estricto que la ley, asi que
+#     nunca choca con ella.
+#
+# Separados porque cambian por motivos distintos. Si manana el
+# gimnasio sube su tope a 35, se toca TOPE_DEL_NEGOCIO y nadie tiene
+# que acordarse de por que el otro numero era 50. Y si alguien
+# escribe 80 por error, el min() lo deja en 50 y el SRI no rechaza.
+TOPE_LEGAL_CONSUMIDOR_FINAL = Decimal("50.00")
+TOPE_DEL_NEGOCIO = Decimal("20.00")
+
+TOPE_CONSUMIDOR_FINAL = min(TOPE_DEL_NEGOCIO, TOPE_LEGAL_CONSUMIDOR_FINAL)
 
 
 class ErrorBloque(ValueError):
