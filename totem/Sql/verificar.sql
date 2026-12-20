@@ -427,6 +427,28 @@ SELECT 'PENDIENTE el punto de emision se revisa despues de correr'
        || ' alter-sri-secuenciales.sql';
 \endif
 
+-- ------------------------------------------------------------
+-- La ficha del consumidor final
+--
+-- Dos comprobaciones y no una: la columna puede estar y la ficha
+-- faltar, y entonces el boton de la pantalla de cobro no aparece sin
+-- que nada avise.
+-- ------------------------------------------------------------
+SELECT CASE
+         WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_name = 'clientes'
+                             AND column_name = 'es_sistema')
+           THEN 'FALTA correr alter-consumidor-final.sql'
+         WHEN (SELECT count(*) FROM clientes WHERE es_sistema) = 1
+           THEN 'OK    existe la ficha del consumidor final'
+         WHEN (SELECT count(*) FROM clientes WHERE es_sistema) = 0
+           THEN 'FALTA la ficha del consumidor final: corre de nuevo'
+                || ' alter-consumidor-final.sql'
+         ELSE 'REVISAR hay '
+              || (SELECT count(*) FROM clientes WHERE es_sistema)
+              || ' fichas de sistema; deberia haber una sola'
+       END;
+
 -- ============================================================
 -- El cierre
 --

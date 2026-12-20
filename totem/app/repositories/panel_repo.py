@@ -94,7 +94,10 @@ class PanelRepositorio:
                     AS facturas_hoy,
                   (SELECT COALESCE(SUM(saldo_pendiente), 0) FROM facturas
                     WHERE estado = 'PENDIENTE') AS por_cobrar,
-                  (SELECT count(*) FROM clientes) AS total_clientes
+                  -- Sin las fichas de sistema: el consumidor final no
+                  -- es un socio y no debe sumar en el conteo.
+                  (SELECT count(*) FROM clientes WHERE NOT es_sistema)
+                    AS total_clientes
                 """,
                 (DIAS_AVISO,),
             )

@@ -25,6 +25,24 @@
         <input type="text" id="buscar-cliente" placeholder="Buscar cliente..."
                autocomplete="off" class="{{ 'con-error' if errores.get('id_cliente') }}">
         <div class="picker-list" id="lista-clientes"></div>
+
+        {# Para el agua y la barra de cereal, que es cuando nadie da la
+           cédula. Un botón y no una opción del buscador: nadie escribe
+           "consumidor final" con un cliente esperando en el mostrador.
+
+           Solo aparece si la ficha de sistema existe, o sea si la
+           migración ya corrió. Un botón que da error no sirve. #}
+        {% if consumidor_final %}
+        <button type="button" class="btn-ghost small" id="btn-consumidor-final"
+                style="margin-top:10px"
+                onclick="elegirConsumidorFinal()">
+          Consumidor final
+        </button>
+        <div class="seccion-nota" style="margin-top:6px">
+          Venta sin nombre, solo productos y hasta
+          ${{ '%.2f'|format(tope_consumidor_final) }}.
+        </div>
+        {% endif %}
       </div>
       {% if errores.get('id_cliente') %}<div class="error">{{ errores['id_cliente'] }}</div>{% endif %}
 
@@ -567,6 +585,25 @@
     pintarTarjeta('tarjeta-pareja', datos);
     document.getElementById('picker-pareja').style.display = 'none';
   });
+
+  {% if consumidor_final %}
+  // El botón hace exactamente lo mismo que elegir a alguien en el
+  // buscador: deja el id en el campo oculto y pinta la tarjeta. Así
+  // el resto de la pantalla no tiene que saber que existe, y
+  // "Cambiar" lo deshace como a cualquier otro cliente.
+  function elegirConsumidorFinal(){
+    document.getElementById('id_cliente').value =
+      '{{ consumidor_final.id_cliente }}';
+    pintarTarjeta('tarjeta-cliente', {
+      nombre: 'Consumidor final',
+      cedula: '9999999999999',
+      estado: 'Venta sin nombre'
+    });
+    document.getElementById('tarjeta-cliente').insertAdjacentHTML('beforeend',
+      '<button type="button" class="btn-ghost small" onclick="quitarCliente()">Cambiar</button>');
+    document.getElementById('picker-cliente').style.display = 'none';
+  }
+  {% endif %}
 
   function quitarCliente(){
     document.getElementById('id_cliente').value = '';

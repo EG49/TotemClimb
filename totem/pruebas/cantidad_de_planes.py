@@ -52,6 +52,7 @@ def main():
     with app.app_context():
         with obtener_cursor(commit=True) as cursor:
             cursor.execute("SELECT id_cliente FROM clientes "
+                           " WHERE NOT es_sistema"
                            " ORDER BY id_cliente LIMIT 1")
             id_cliente = cursor.fetchone()["id_cliente"]
             cursor.execute("SELECT id_factura FROM facturas LIMIT 1")

@@ -56,6 +56,9 @@ Y después los alter, en este orden exacto:
     psql -U postgres -d totem -f alter-datos-juveniles.sql
     psql -U postgres -d totem -f alter-membresia-fecha.sql
     psql -U postgres -d totem -f alter-membresias-historicas.sql
+    psql -U postgres -d totem -f arreglar-permisos-secuencias.sql
+    psql -U postgres -d totem -f alter-telefonos-largos.sql
+    psql -U postgres -d totem -f alter-consumidor-final.sql
 
     psql -U postgres -d totem -f verificar.sql
 
@@ -87,7 +90,7 @@ Si quiere datos para mirar las pantallas:
  3. BASE QUE YA EXISTE
 ---------------------------------------------------------------
 
-Primero averiguá qué te falta:
+Primero averigüe qué le falta:
 
     psql -U postgres -d totem -f verificar.sql
 
@@ -115,6 +118,9 @@ idempotentes: repetir uno que ya corrió no rompe nada.
     psql -U postgres -d totem -f alter-datos-juveniles.sql
     psql -U postgres -d totem -f alter-membresia-fecha.sql
     psql -U postgres -d totem -f alter-membresias-historicas.sql
+    psql -U postgres -d totem -f arreglar-permisos-secuencias.sql
+    psql -U postgres -d totem -f alter-telefonos-largos.sql
+    psql -U postgres -d totem -f alter-consumidor-final.sql
     psql -U postgres -d totem -f verificar.sql
 
 EL ORDEN IMPORTA. Cada uno asume lo que hizo el anterior.
@@ -209,6 +215,17 @@ arreglar-permisos-secuencias.sql
     Deduce el usuario; no hay que editar nada. Se puede correr dos
     veces.
 
+alter-consumidor-final.sql
+    Marca clientes.es_sistema y crea una sola ficha, "Consumidor
+    Final", para las ventas en las que nadie da la cédula.
+    Hace falta porque facturas.id_cliente es NOT NULL: sin una ficha
+    a la que colgarlas, el agua y la barra de cereal no se podían
+    registrar sin inventar un cliente. La ficha no sale en el
+    listado, no se busca, no cuenta en el panel y no se puede
+    editar. Va sin cédula a propósito: la columna admite diez
+    caracteres y la del SRI tiene trece, así que el 9999999999999 se
+    pone al exportar. Se puede correr dos veces.
+
 corregir-pases-de-un-dia.sql
     Corrección de datos, no de esquema. Pone en el mismo día el fin
     de los pases de un día vendidos antes de la corrección, que
@@ -277,7 +294,7 @@ totem-schema-final.sql
     Las tablas quedaron a nombre de postgres y la aplicación
     conecta con otro usuario. Al final de totem-schema-v4.sql hay
     un bloque de GRANT comentado: descoméntelo, ponga su usuario y
-    corrélo.
+    córralo.
 
 
 "no existe la columna ..." al abrir una pantalla
@@ -289,7 +306,7 @@ totem-schema-final.sql
 La aplicación sigue mostrando lo viejo después de migrar
 
     El pool de conexiones tiene el esquema anterior en memoria.
-    Reiniciá la aplicación.
+    Reinicie la aplicación.
 
 
 ---------------------------------------------------------------
@@ -309,7 +326,7 @@ donde hay facturas de verdad:
      cambia una contraseña. El .gitignore ya excluye *.dump,
      *.backup y *.sql.gz, pero conviene saber por qué está ahí.
   4. Corra verificar.sql antes y después.
-  5. Reiniciá la aplicación y hacé un cobro de prueba: una
+  5. Reinicie la aplicación y haga un cobro de prueba: una
      Membresía Senior tiene que facturarse en $65.00, no en
      $74.75. Si sale $74.75, la aplicación está corriendo código
      viejo.
